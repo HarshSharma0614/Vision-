@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluation · LowData ML</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* ── Confusion matrix ── */
+.cm-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.cm-grid { display:inline-grid; gap:3px; min-width:max-content; }
+.cm-cell {
+  width:64px; height:64px; display:flex; align-items:center; justify-content:center;
+  border-radius:4px; font-family:var(--font-mono); font-weight:700; font-size:1.1rem;
+  transition:transform .15s, box-shadow .15s; cursor:default;
+}
+.cm-cell:hover { transform:scale(1.1); }
+.cm-correct { background:rgba(0,255,136,.1); color:var(--green); border:1px solid rgba(0,255,136,.25); box-shadow:0 0 12px rgba(0,255,136,.08); }
+.cm-wrong   { background:rgba(255,45,120,.07); color:#f87171; border:1px solid rgba(255,45,120,.15); }
+.cm-label   { background:transparent; color:var(--muted); font-size:.66rem; font-weight:400; border:none; }
+
+/* ── F1 bars ── */
+.f1-bar { height:5px; border-radius:0; background:rgba(0,0,0,.4); margin-top:.3rem; overflow:hidden; }
+.f1-fill { height:100%; transition:width .9s ease; }
+
+/* ── Radar chart panel ── */
+.eval-charts { display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; }
+@media(max-width:720px){ .eval-charts{ grid-template-columns:1fr; } }
+.chart-panel { background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9)); border:1px solid var(--border); border-radius:var(--radius-lg); padding:1.4rem; }
+
+/* ── Score gauges ── */
+.gauge-row4 { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; }
+@media(max-width:600px){ .gauge-row4{ grid-template-columns:1fr 1fr; } }
+
+/* ── Auth Topbar ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.88rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;text-decoration:none;flex-shrink:0;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.3rem;flex:1;overflow-x:auto;}
+.tnav{font-family:var(--font-mono);font-size:.64rem;color:var(--muted);text-decoration:none;padding:.3rem .6rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.tnav:hover,.tnav.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.topbar-user{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);flex-shrink:0;display:flex;align-items:center;gap:.5rem;}
+.ubadge{background:rgba(0,245,255,.06);border:1px solid rgba(0,245,255,.15);border-radius:2px;padding:.2rem .6rem;}
+.ulogout{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:var(--red);font-family:var(--font-mono);font-size:.66rem;padding:.25rem .7rem;border-radius:2px;cursor:pointer;}
+/* ── Dataset selector bar ── */
+.ds-select-bar{background:rgba(6,13,24,.85);border-bottom:1px solid var(--border);padding:.7rem 1.5rem;display:flex;align-items:center;gap:1rem;position:fixed;top:56px;left:0;right:0;z-index:99;backdrop-filter:blur(8px);flex-wrap:wrap;}
+.ds-select-label{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0;}
+.ds-sel{background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.12);border-radius:2px;color:var(--text);padding:.45rem .9rem;font-family:var(--font-mono);font-size:.78rem;cursor:pointer;min-width:220px;}
+.ds-sel:focus{outline:none;border-color:var(--cyan);}
+.ds-sel option{background:var(--deep);}
+.ds-info-chip{font-family:var(--font-mono);font-size:.65rem;color:var(--muted);}
+
+.page-content{padding-top:calc(56px + 52px + 1.5rem)!important;position:relative;z-index:10;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <a class="topbar-logo" href="/dashboard">⚡ Low<span>Data</span> ML</a>
+  <div class="topbar-nav"><a class="tnav" href="/dashboard" style="color:var(--green);border-bottom-color:transparent;">🏠 Home</a>
+    <a class="tnav" href="/datasets.html">📦 Datasets</a>
+    <a class="tnav " href="/data_analysis.html">📊 Analysis</a>
+    <a class="tnav " href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="tnav " href="/augmentation.html">🔄 Augment</a>
+    <a class="tnav " href="/model_building.html">🏗️ Build</a>
+    <a class="tnav " href="/training.html">🚀 Train</a>
+    <a class="tnav active" href="/evaluation.html">📈 Evaluate</a>
+    <a class="tnav" href="/prediction.html">🔮 Predict</a>
+    <a class="tnav" href="/models.html">🤖 Models</a>
+    <a class="tnav" href="/history.html">📜 History</a>
+  </div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-user">
+    <span class="ubadge" id="__ubadge">...</span>
+    <button class="ulogout" onclick="__doLogout()">LOGOUT</button>
+  </div>
+</div>
+<div class="ds-select-bar" id="__dsBar">
+  <span class="ds-select-label">Dataset:</span>
+  <select class="ds-sel" id="__dsSel" onchange="__dsChanged()">
+    <option value="">— Loading datasets... —</option>
+  </select>
+  <span class="ds-info-chip" id="__dsChip"></span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<nav class="nav">
+  <span class="nav-brand">⚡ Low<span>Data</span> ML</span>
+  <div class="nav-links">
+    <a href="data_analysis.html"><span class="step-num">01 /</span> Analysis</a>
+    <a href="preprocessing.html"><span class="step-num">02 /</span> Preprocess</a>
+    <a href="augmentation.html"><span class="step-num">03 /</span> Augment</a>
+    <a href="model_building.html"><span class="step-num">04 /</span> Model</a>
+    <a href="training.html"><span class="step-num">05 /</span> Train</a>
+    <a href="evaluation.html" class="active"><span class="step-num">06 /</span> Evaluate</a>
+    <a href="prediction.html"><span class="step-num">07 /</span> Predict</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="parallax-hero animate-in">
+    <div class="hero-sweep"></div>
+    <canvas class="hero-particles" id="heroCanvas"></canvas>
+    <div class="hero-content">
+      <div class="page-eyebrow">Step 06</div>
+      <h1 class="page-title">Model Evaluation</h1>
+      <p class="page-sub">Measure accuracy, inspect the confusion matrix, and review per-class precision, recall and F1.</p>
+    </div>
+  </div>
+
+  <div class="card animate-in delay-1">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-cyan"></div>Settings</div>
+    <div class="grid2">
+      <div class="field">
+        <label>Select Trained Model</label>
+        <select class="input" id="modelSel" onchange="onModelChange()">
+          <option value="">— loading models… —</option>
+        </select>
+      </div>
+      <div class="field"><label>Dataset (auto-filled)</label><input class="input" id="datasetName" readonly placeholder="chosen from model"></div>
+    </div>
+    <button class="btn btn-primary" id="evalBtn" onclick="runEvaluation()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Evaluate Model
+    </button>
+    <div class="alert" id="alertBox"></div>
+  </div>
+
+  <div class="gauge-row4 animate-in delay-2" id="statsGrid" style="display:none;margin-bottom:1.25rem;">
+    <div class="stat-box"><div class="stat-value" id="statAcc">—</div><div class="stat-label">Accuracy</div></div>
+    <div class="stat-box"><div class="stat-value" id="statP" style="color:var(--gold)">—</div><div class="stat-label">Macro Precision</div></div>
+    <div class="stat-box"><div class="stat-value" id="statR" style="color:var(--orange)">—</div><div class="stat-label">Macro Recall</div></div>
+    <div class="stat-box"><div class="stat-value" id="statF1" style="color:var(--green)">—</div><div class="stat-label">Macro F1</div></div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="eval-charts animate-in delay-2" id="evalCharts" style="display:none;margin-bottom:1.1rem;">
+    <div class="chart-panel">
+      <div style="font-family:var(--font-display);font-size:.6rem;font-weight:700;letter-spacing:.18em;color:var(--muted);margin-bottom:.9rem;text-transform:uppercase">Per-Class F1 Score</div>
+      <canvas id="barChart" height="200"></canvas>
+    </div>
+    <div class="chart-panel">
+      <div style="font-family:var(--font-display);font-size:.6rem;font-weight:700;letter-spacing:.18em;color:var(--muted);margin-bottom:.9rem;text-transform:uppercase">Precision · Recall · F1 Radar</div>
+      <canvas id="radarChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <div class="grid2 animate-in delay-3" id="resultsGrid" style="display:none">
+    <div class="card">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-violet"></div>Confusion Matrix</div>
+      <div class="cm-wrap" id="cmWrap"></div>
+      <p style="font-family:var(--font-mono);font-size:.7rem;color:var(--muted);margin-top:.8rem;">Green diagonal = correct. Red = misclassifications.</p>
+    </div>
+    <div class="card">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-green"></div>Per-Class Report</div>
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="reportTable">
+          <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1 Score</th><th>Support</th></tr></thead>
+          <tbody id="reportBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// hero particles
+(function(){ const c=document.getElementById('heroCanvas'); if(!c)return; const ctx=c.getContext('2d'); const r=()=>{c.width=c.offsetWidth;c.height=c.offsetHeight;}; r();window.addEventListener('resize',r); const pts=Array.from({length:25},()=>({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,r:Math.random()*2+.5})); function draw(){ctx.clearRect(0,0,c.width,c.height);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>c.width)p.vx*=-1;if(p.y<0||p.y>c.height)p.vy*=-1;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle='rgba(0,245,255,.35)';ctx.fill();}); requestAnimationFrame(draw);} draw(); })();
+
+function showAlert(msg,type){ const b=document.getElementById('alertBox'); b.innerHTML=msg; b.className=`alert show alert-${type}`; }
+
+const cOpts={ responsive:true, plugins:{legend:{labels:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:9},boxWidth:8}}},
+  scales:{x:{ticks:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:8}},grid:{color:'rgba(0,245,255,.04)'}}, y:{ticks:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:8}},grid:{color:'rgba(0,245,255,.04)'}}} };
+let barChartInst,radarChartInst;
+
+let _models=[];
+async function loadModels(){
+  try{
+    const r=await fetch('/api/models/list',{credentials:'include'});
+    const d=await r.json();
+    _models=d.models||[];
+    const sel=document.getElementById('modelSel');
+    if(!_models.length){ sel.innerHTML='<option value="">— no trained models yet —</option>'; return; }
+    sel.innerHTML=_models.map(m=>{
+      const p=(parseFloat(m.accuracy||0)*100).toFixed(1);
+      return `<option value="${m.model_id}">${m.name} · ${m.model_type} · ${p}% acc · ${m.dataset_name}</option>`;
+    }).join('');
+    onModelChange();
+  }catch(e){ console.error('loadModels:',e); }
+}
+function onModelChange(){
+  const id=document.getElementById('modelSel').value;
+  const m=_models.find(x=>x.model_id===id);
+  if(m) document.getElementById('datasetName').value=m.dataset_name||'';
+}
+
+async function runEvaluation(){
+  const btn=document.getElementById('evalBtn');
+  const model_id=document.getElementById('modelSel').value;
+  if(!model_id){ showAlert('✕ Please select a trained model first.','error'); return; }
+  const m=_models.find(x=>x.model_id===model_id);
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Evaluating...';
+  try{
+    const res=await fetch('/api/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model_id: model_id, dataset_name: m?.dataset_name||''})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||'Unknown error');
+    document.getElementById('statAcc').textContent=(data.accuracy*100).toFixed(1)+'%';
+    document.getElementById('statP').textContent=(data.macro_avg.precision*100).toFixed(1)+'%';
+    document.getElementById('statR').textContent=(data.macro_avg.recall*100).toFixed(1)+'%';
+    document.getElementById('statF1').textContent=(data.macro_avg.f1_score*100).toFixed(1)+'%';
+    document.getElementById('statsGrid').style.display='';
+    renderCharts(data.per_class_report);
+    renderConfusionMatrix(data.confusion_matrix,data.class_names);
+    renderReport(data.per_class_report);
+    document.getElementById('evalCharts').style.display='';
+    document.getElementById('resultsGrid').style.display='';
+    const grade=data.accuracy>=.85?'🌟 Excellent':data.accuracy>=.7?'✓ Good':'⚠ Needs improvement';
+    showAlert(`${grade} — Accuracy: ${(data.accuracy*100).toFixed(1)}% on ${data.num_samples} samples.`,'success');
+    __toast(`✓ Evaluation done — ${(data.accuracy*100).toFixed(1)}% accuracy`);
+  }catch(e){ showAlert(`✕ ${e.message}`,'error'); }
+  finally{ btn.disabled=false; btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Evaluate Model'; }
+}
+
+const cols=['#00f5ff','#bf5fff','#ff2d78','#00ff88','#ffd700','#ff6b00','#a78bfa'];
+function renderCharts(rows){
+  if(barChartInst) barChartInst.destroy();
+  if(radarChartInst) radarChartInst.destroy();
+  const labels=rows.map(r=>r.class);
+  barChartInst=new Chart(document.getElementById('barChart'),{type:'bar',data:{labels,datasets:[
+    {label:'F1',data:rows.map(r=>+(r.f1_score*100).toFixed(1)),backgroundColor:cols.map(c=>c+'55'),borderColor:cols,borderWidth:2,borderRadius:2}
+  ]},options:{...cOpts,plugins:{...cOpts.plugins,legend:{display:false}},scales:{...cOpts.scales,y:{...cOpts.scales.y,max:100}}}});
+  radarChartInst=new Chart(document.getElementById('radarChart'),{type:'radar',data:{labels,datasets:[
+    {label:'Precision',data:rows.map(r=>+(r.precision*100).toFixed(1)),borderColor:'#00f5ff',backgroundColor:'rgba(0,245,255,.08)',pointBackgroundColor:'#00f5ff'},
+    {label:'Recall',data:rows.map(r=>+(r.recall*100).toFixed(1)),borderColor:'#bf5fff',backgroundColor:'rgba(191,95,255,.08)',pointBackgroundColor:'#bf5fff'},
+    {label:'F1',data:rows.map(r=>+(r.f1_score*100).toFixed(1)),borderColor:'#00ff88',backgroundColor:'rgba(0,255,136,.08)',pointBackgroundColor:'#00ff88'}
+  ]},options:{responsive:true,scales:{r:{ticks:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:8}},grid:{color:'rgba(0,245,255,.06)'},angleLines:{color:'rgba(0,245,255,.06)'},pointLabels:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:8}}}},plugins:{legend:{labels:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:9},boxWidth:8}}}}});
+}
+
+function renderConfusionMatrix(cm,classes){
+  const n=classes.length;
+  const wrap=document.getElementById('cmWrap');
+  const grid=document.createElement('div');
+  grid.className='cm-grid';
+  grid.style.gridTemplateColumns=`repeat(${n+1},auto)`;
+  grid.innerHTML+=`<div class="cm-cell cm-label"></div>`;
+  classes.forEach(c=>grid.innerHTML+=`<div class="cm-cell cm-label" title="${c}">${c.length>5?c.slice(0,5)+'…':c}</div>`);
+  cm.forEach((row,i)=>{
+    grid.innerHTML+=`<div class="cm-cell cm-label" title="${classes[i]}">${classes[i].length>5?classes[i].slice(0,5)+'…':classes[i]}</div>`;
+    row.forEach((val,j)=>grid.innerHTML+=`<div class="cm-cell ${i===j?'cm-correct':'cm-wrong'}" title="${classes[i]}→${classes[j]}: ${val}" style="animation:fadeUp .3s ease ${(i*n+j)*.02}s both">${val}</div>`);
+  });
+  wrap.innerHTML=''; wrap.appendChild(grid);
+}
+
+function renderReport(rows){
+  document.getElementById('reportBody').innerHTML=rows.map(r=>{
+    const f1pct=(r.f1_score*100).toFixed(1);
+    const color=r.f1_score>=.8?'var(--green)':r.f1_score>=.6?'var(--gold)':'var(--pink)';
+    return `<tr><td><strong>${r.class}</strong></td><td>${(r.precision*100).toFixed(1)}%</td><td>${(r.recall*100).toFixed(1)}%</td>
+      <td><span style="color:${color};font-family:var(--font-mono);font-weight:700;">${f1pct}%</span>
+      <div class="f1-bar"><div class="f1-fill" style="width:0%;background:${color}" data-w="${f1pct}"></div><button class="mob-menu-btn" id="__mobMenuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button></div></td>
+      <td style="color:var(--muted)">${r.support}</td></tr>`;
+  }).join('');
+  setTimeout(()=>document.querySelectorAll('.f1-fill[data-w]').forEach(el=>el.style.width=el.dataset.w+'%'),120);
+}
+</script>
+
+<script>
+// ── Auth + Dataset global helpers ──────────────────────────────
+(function(){
+  async function __init(){
+    try{
+      const r=await fetch('/api/auth/me',{credentials:'include'});
+      if(!r.ok){window.location.href='/';return;}
+      const u=await r.json();
+      const b=document.getElementById('__ubadge');
+      if(b) b.textContent='@'+u.username;
+    }catch(e){window.location.href='/';}
+    __loadDatasets();
+  }
+  window.__doLogout=async function(){
+    await fetch('/api/auth/logout',{method:'POST',credentials:'include'});
+    window.location.href='/';
+  };
+  window.__loadDatasets=async function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    if(!sel) return;
+    try{
+      const r=await fetch('/api/datasets/list',{credentials:'include'});
+      const d=await r.json();
+      const ds=d.datasets||[];
+      if(!ds.length){
+        sel.innerHTML='<option value="">— No datasets uploaded —</option>';
+        if(chip) chip.textContent='Upload a dataset first';
+        return;
+      }
+      const saved=sessionStorage.getItem('__activeDataset')||'';
+      sel.innerHTML='<option value="">— Select dataset —</option>'+
+        ds.map(d=>`<option value="${d.name}" ${d.name===saved?'selected':''}>${d.name} (${d.total_images} imgs, ${(d.classes||[]).length} classes)</option>`).join('');
+      if(saved&&chip) __updateChip(ds.find(d=>d.name===saved));
+    }catch(e){}
+  };
+  window.__dsChanged=function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    const name=sel.value;
+    sessionStorage.setItem('__activeDataset',name);
+    fetch('/api/datasets/list',{credentials:'include'}).then(r=>r.json()).then(d=>{
+      const ds=(d.datasets||[]).find(x=>x.name===name);
+      __updateChip(ds);
+    });
+  };
+  window.__updateChip=function(ds){
+    const chip=document.getElementById('__dsChip');
+    if(!chip) return;
+    if(ds) chip.textContent=`${ds.total_images} images · ${(ds.classes||[]).join(', ')}`;
+    else chip.textContent='';
+  };
+  window.__getSelectedDataset=function(){
+    const sel=document.getElementById('__dsSel');
+    return sel?sel.value:(sessionStorage.getItem('__activeDataset')||'');
+  };
+  __init();
+  loadModels();
+})();
+</script>
+
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

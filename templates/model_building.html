@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Builder · LowData ML</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* ── Architecture diagram ── */
+.arch { display:flex; flex-direction:column; align-items:center; gap:.3rem; padding:.4rem 0; }
+.arch-block {
+  width:100%; max-width:300px; padding:.6rem 1.1rem;
+  border-radius:4px; font-family:var(--font-mono); font-size:.74rem; font-weight:700;
+  text-align:center; position:relative; letter-spacing:.03em; transition:all .2s;
+  cursor:default;
+}
+.arch-block:hover { transform:scale(1.03); }
+.arch-arrow { color:var(--muted); font-size:.7rem; line-height:1; display:flex;align-items:center;gap:.3rem; }
+.arch-arrow::before, .arch-arrow::after { content:''; flex:1; max-width:30px; height:1px; background:var(--border); }
+
+.arch-frozen { background:rgba(0,245,255,.06); border:1px solid rgba(0,245,255,.2); color:#93c5fd; box-shadow:0 0 12px rgba(0,245,255,.05); }
+.arch-pool   { background:rgba(0,255,136,.06); border:1px solid rgba(0,255,136,.2); color:var(--green); }
+.arch-dense  { background:rgba(191,95,255,.06); border:1px solid rgba(191,95,255,.2); color:#c4b5fd; }
+.arch-norm   { background:rgba(255,215,0,.06); border:1px solid rgba(255,215,0,.2); color:var(--gold); }
+.arch-drop   { background:rgba(255,107,0,.06); border:1px solid rgba(255,107,0,.2); color:var(--orange); }
+.arch-out    { background:rgba(255,45,120,.06); border:1px solid rgba(255,45,120,.2); color:var(--pink); }
+
+.arch-badge { position:absolute;top:-8px;right:8px;font-size:.58rem;padding:.1rem .4rem; }
+
+/* ── Summary box ── */
+.summary-box {
+  background:#000; border:1px solid rgba(0,245,255,.1);
+  border-radius:var(--radius); padding:1rem;
+  font-family:var(--font-mono); font-size:.72rem; color:#4a6080;
+  white-space:pre; overflow:auto; max-height:260px; line-height:1.7;
+}
+
+/* ── Neural network SVG animation ── */
+.nn-anim-wrap { height:90px; position:relative; overflow:hidden; }
+
+/* ── Param counter animation ── */
+@keyframes countUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+.count-anim { animation: countUp .5s ease both; }
+
+/* ── Auth Topbar ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.88rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;text-decoration:none;flex-shrink:0;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.3rem;flex:1;overflow-x:auto;}
+.tnav{font-family:var(--font-mono);font-size:.64rem;color:var(--muted);text-decoration:none;padding:.3rem .6rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.tnav:hover,.tnav.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.topbar-user{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);flex-shrink:0;display:flex;align-items:center;gap:.5rem;}
+.ubadge{background:rgba(0,245,255,.06);border:1px solid rgba(0,245,255,.15);border-radius:2px;padding:.2rem .6rem;}
+.ulogout{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:var(--red);font-family:var(--font-mono);font-size:.66rem;padding:.25rem .7rem;border-radius:2px;cursor:pointer;}
+/* ── Dataset selector bar ── */
+.ds-select-bar{background:rgba(6,13,24,.85);border-bottom:1px solid var(--border);padding:.7rem 1.5rem;display:flex;align-items:center;gap:1rem;position:fixed;top:56px;left:0;right:0;z-index:99;backdrop-filter:blur(8px);flex-wrap:wrap;}
+.ds-select-label{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0;}
+.ds-sel{background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.12);border-radius:2px;color:var(--text);padding:.45rem .9rem;font-family:var(--font-mono);font-size:.78rem;cursor:pointer;min-width:220px;}
+.ds-sel:focus{outline:none;border-color:var(--cyan);}
+.ds-sel option{background:var(--deep);}
+.ds-info-chip{font-family:var(--font-mono);font-size:.65rem;color:var(--muted);}
+
+.page-content{padding-top:calc(56px + 52px + 1.5rem)!important;position:relative;z-index:10;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <a class="topbar-logo" href="/dashboard">⚡ Low<span>Data</span> ML</a>
+  <div class="topbar-nav"><a class="tnav" href="/dashboard" style="color:var(--green);border-bottom-color:transparent;">🏠 Home</a>
+    <a class="tnav" href="/datasets.html">📦 Datasets</a>
+    <a class="tnav " href="/data_analysis.html">📊 Analysis</a>
+    <a class="tnav " href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="tnav " href="/augmentation.html">🔄 Augment</a>
+    <a class="tnav active" href="/model_building.html">🏗️ Build</a>
+    <a class="tnav " href="/training.html">🚀 Train</a>
+    <a class="tnav " href="/evaluation.html">📈 Evaluate</a>
+    <a class="tnav" href="/prediction.html">🔮 Predict</a>
+    <a class="tnav" href="/models.html">🤖 Models</a>
+    <a class="tnav" href="/history.html">📜 History</a>
+  </div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-user">
+    <span class="ubadge" id="__ubadge">...</span>
+    <button class="ulogout" onclick="__doLogout()">LOGOUT</button>
+  </div>
+</div>
+<div class="ds-select-bar" id="__dsBar">
+  <span class="ds-select-label">Dataset:</span>
+  <select class="ds-sel" id="__dsSel" onchange="__dsChanged()">
+    <option value="">— Loading datasets... —</option>
+  </select>
+  <span class="ds-info-chip" id="__dsChip"></span>
+</div>
+
+
+<nav class="nav">
+  <span class="nav-brand">⚡ Low<span>Data</span> ML</span>
+  <div class="nav-links">
+    <a href="data_analysis.html"><span class="step-num">01 /</span> Analysis</a>
+    <a href="preprocessing.html"><span class="step-num">02 /</span> Preprocess</a>
+    <a href="augmentation.html"><span class="step-num">03 /</span> Augment</a>
+    <a href="model_building.html" class="active"><span class="step-num">04 /</span> Model</a>
+    <a href="training.html"><span class="step-num">05 /</span> Train</a>
+    <a href="evaluation.html"><span class="step-num">06 /</span> Evaluate</a>
+    <a href="prediction.html"><span class="step-num">07 /</span> Predict</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="parallax-hero animate-in">
+    <div class="hero-sweep"></div>
+    <canvas class="hero-particles" id="heroCanvas"></canvas>
+    <div class="hero-content">
+      <div class="page-eyebrow">Step 04</div>
+      <h1 class="page-title">Model Builder</h1>
+      <p class="page-sub">Load a pretrained ImageNet backbone and attach a custom classification head with dropout regularization.</p>
+    </div>
+  </div>
+
+  <div class="grid2 animate-in delay-1" style="align-items:start;margin-bottom:1.25rem;">
+    <div class="card" style="margin-bottom:0">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-cyan"></div>Configuration</div>
+      <div class="field">
+        <label>Base Architecture</label>
+        <div class="select-wrap">
+          <select class="select" id="modelType" onchange="updateDiagram()">
+            <option value="MobileNetV2">MobileNetV2 — fast, CPU-friendly</option>
+            <option value="ResNet50">ResNet50 — higher accuracy, GPU</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Number of Classes</label><input class="input" id="numClasses" type="number" value="5" min="2" oninput="updateDiagram()"></div>
+      <div class="field">
+        <label>Dropout Rate</label>
+        <div class="select-wrap">
+          <select class="select" id="dropout">
+            <option value="0.3">0.3 — light regularization</option>
+            <option value="0.5" selected>0.5 — standard (recommended)</option>
+            <option value="0.7">0.7 — heavy regularization</option>
+          </select>
+        </div>
+      </div>
+      <!-- animated NN preview -->
+      <div class="nn-anim-wrap" style="margin:.8rem 0;">
+        <canvas id="nnMiniCanvas" style="width:100%;height:90px;"></canvas>
+      </div>
+      <button class="btn btn-primary" id="buildBtn" onclick="buildModel()" style="width:100%;margin-top:.3rem;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        Build Model
+      </button>
+      <div class="alert" id="alertBox"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-violet"></div>Architecture Diagram</div>
+      <div class="arch">
+        <div class="arch-block arch-frozen" id="baseLabel">MobileNetV2 (frozen)<span class="badge badge-blue arch-badge">ImageNet</span></div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-pool">GlobalAveragePooling2D</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-dense">Dense(256, ReLU)</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-norm">BatchNormalization</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-drop">Dropout(0.5)</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-dense">Dense(128, ReLU)</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-drop">Dropout(0.25)</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-block arch-out" id="outLabel">Dense(5, Softmax)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid4 animate-in delay-2" id="statsGrid" style="display:none;margin-bottom:1.25rem;">
+    <div class="stat-box"><div class="stat-value count-anim" id="statTotal">—</div><div class="stat-label">Total Params</div></div>
+    <div class="stat-box"><div class="stat-value count-anim" id="statTrainable" style="color:var(--green)">—</div><div class="stat-label">Trainable Params</div></div>
+    <div class="stat-box"><div class="stat-value count-anim" id="statFrozen" style="color:var(--muted)">—</div><div class="stat-label">Frozen Layers</div></div>
+    <div class="stat-box"><div class="stat-value count-anim" id="statLoss" style="font-size:1rem">—</div><div class="stat-label">Loss Function</div></div>
+  </div>
+
+  <div class="card animate-in delay-3" id="summaryCard" style="display:none">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-pink"></div>Keras Model Summary</div>
+    <div class="summary-box" id="summaryBox"></div>
+  </div><button class="mob-menu-btn" id="__mobMenuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+</div>
+
+<script>
+/* mini NN canvas */
+(function(){
+  const c=document.getElementById('nnMiniCanvas');
+  const ctx=c.getContext('2d');
+  const resize=()=>{ c.width=c.offsetWidth; c.height=90; };
+  resize(); window.addEventListener('resize',resize);
+  const layers=[3,5,5,4,2]; let t=0; const sigs=[];
+  function draw(){
+    ctx.clearRect(0,0,c.width,90);
+    const lx=layers.map((_,i)=>20+i*(c.width-40)/(layers.length-1));
+    const np=layers.map((n,li)=>Array.from({length:n},(_,ni)=>({x:lx[li],y:8+(ni+.5)*(90-16)/n})));
+    // connections
+    layers.forEach((_,li)=>{ if(li>=layers.length-1)return;
+      np[li].forEach(a=>np[li+1].forEach(b=>{
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle=`rgba(167,139,250,${.08+.06*Math.sin(t*.02+a.y*.1)})`;ctx.lineWidth=.6;ctx.stroke();
+      }));
+    });
+    // signals
+    if(Math.random()<.12){ const li=Math.floor(Math.random()*(layers.length-1));
+      sigs.push({li,ni:Math.floor(Math.random()*layers[li]),ti:Math.floor(Math.random()*layers[li+1]),t:0,c:`hsl(${180+Math.random()*60},100%,70%)`}); }
+    sigs.filter(s=>s.t<1).forEach(s=>{
+      const a=np[s.li][s.ni],b=np[s.li+1][s.ti];
+      const sx=a.x+(b.x-a.x)*s.t,sy=a.y+(b.y-a.y)*s.t;
+      ctx.beginPath();ctx.arc(sx,sy,2.5,0,Math.PI*2);
+      ctx.fillStyle=s.c;ctx.shadowBlur=6;ctx.shadowColor=s.c;ctx.fill();ctx.shadowBlur=0;s.t+=.03;
+    });
+    // nodes
+    const cols=['#60a5fa','#a78bfa','#a78bfa','#a78bfa','#34d399'];
+    layers.forEach((_,li)=>np[li].forEach((p,ni)=>{
+      const act=.3+.7*Math.abs(Math.sin(t*.03+li*.5+ni*.7));
+      ctx.beginPath();ctx.arc(p.x,p.y,5*(1+act*.2),0,Math.PI*2);
+      ctx.fillStyle=cols[li].replace(')',`,${.15+act*.3})`).replace('rgb','rgba');
+      ctx.shadowBlur=8*act;ctx.shadowColor=cols[li];ctx.fill();ctx.shadowBlur=0;
+      ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,Math.PI*2);ctx.fillStyle=cols[li];ctx.fill();
+    }));
+    t++;requestAnimationFrame(draw);
+  } draw();
+})();
+
+function fmt(n){ return parseInt(n).toLocaleString(); }
+function showAlert(msg,type){ const b=document.getElementById('alertBox'); b.innerHTML=msg; b.className=`alert show alert-${type}`; }
+function updateDiagram(){
+  const model=document.getElementById('modelType').value;
+  const n=parseInt(document.getElementById('numClasses').value)||2;
+  document.getElementById('baseLabel').innerHTML=`${model} (frozen)<span class="badge badge-blue arch-badge">ImageNet</span>`;
+  document.getElementById('outLabel').textContent=`Dense(${n}, Softmax)`;
+}
+
+async function buildModel(){
+  const btn=document.getElementById('buildBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Building...';
+  try{
+    const res=await fetch('/api/build_model',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model_type:document.getElementById('modelType').value,
+        num_classes:parseInt(document.getElementById('numClasses').value),
+        dropout_rate:parseFloat(document.getElementById('dropout').value)})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||'Unknown error');
+    document.getElementById('statTotal').textContent=fmt(data.total_params);
+    document.getElementById('statTrainable').textContent=fmt(data.trainable_params);
+    document.getElementById('statFrozen').textContent=data.frozen_layers;
+    document.getElementById('statLoss').textContent=data.loss_function==='sparse_categorical_crossentropy'?'Sparse CCE':'Binary CE';
+    document.getElementById('statsGrid').style.display='';
+    document.getElementById('summaryBox').textContent=data.summary;
+    document.getElementById('summaryCard').style.display='';
+    showAlert(`✓ ${data.model_type} built — ${fmt(data.trainable_params)} trainable params ready.`,'success');
+    __toast('✓ Model architecture ready');
+  }catch(e){ showAlert(`✕ ${e.message}`,'error'); }
+  finally{ btn.disabled=false; btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg> Build Model'; }
+}
+</script>
+
+<script>
+// ── Auth + Dataset global helpers ──────────────────────────────
+(function(){
+  async function __init(){
+    try{
+      const r=await fetch('/api/auth/me',{credentials:'include'});
+      if(!r.ok){window.location.href='/';return;}
+      const u=await r.json();
+      const b=document.getElementById('__ubadge');
+      if(b) b.textContent='@'+u.username;
+    }catch(e){window.location.href='/';}
+    __loadDatasets();
+  }
+  window.__doLogout=async function(){
+    await fetch('/api/auth/logout',{method:'POST',credentials:'include'});
+    window.location.href='/';
+  };
+  window.__loadDatasets=async function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    if(!sel) return;
+    try{
+      const r=await fetch('/api/datasets/list',{credentials:'include'});
+      const d=await r.json();
+      const ds=d.datasets||[];
+      if(!ds.length){
+        sel.innerHTML='<option value="">— No datasets uploaded —</option>';
+        if(chip) chip.textContent='Upload a dataset first';
+        return;
+      }
+      const saved=sessionStorage.getItem('__activeDataset')||'';
+      sel.innerHTML='<option value="">— Select dataset —</option>'+
+        ds.map(d=>`<option value="${d.name}" ${d.name===saved?'selected':''}>${d.name} (${d.total_images} imgs, ${(d.classes||[]).length} classes)</option>`).join('');
+      if(saved&&chip) __updateChip(ds.find(d=>d.name===saved));
+    }catch(e){}
+  };
+  window.__dsChanged=function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    const name=sel.value;
+    sessionStorage.setItem('__activeDataset',name);
+    fetch('/api/datasets/list',{credentials:'include'}).then(r=>r.json()).then(d=>{
+      const ds=(d.datasets||[]).find(x=>x.name===name);
+      __updateChip(ds);
+    });
+  };
+  window.__updateChip=function(ds){
+    const chip=document.getElementById('__dsChip');
+    if(!chip) return;
+    if(ds) chip.textContent=`${ds.total_images} images · ${(ds.classes||[]).join(', ')}`;
+    else chip.textContent='';
+  };
+  window.__getSelectedDataset=function(){
+    const sel=document.getElementById('__dsSel');
+    return sel?sel.value:(sessionStorage.getItem('__activeDataset')||'');
+  };
+  __init();
+})();
+</script>
+
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

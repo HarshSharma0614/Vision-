@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign In · LowData ML Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+body { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+.signin-wrap { width:100%; max-width:440px; position:relative; z-index:20; padding:1rem; }
+.robot-stage { display:flex; justify-content:center; margin-bottom:2rem; position:relative; height:140px; }
+.robot-stage svg { position:absolute; }
+.signin-card {
+  background:linear-gradient(135deg,rgba(13,31,56,.96),rgba(6,13,24,.96));
+  border:1px solid rgba(0,245,255,.2); border-radius:4px; padding:2.4rem;
+  position:relative; overflow:hidden; backdrop-filter:blur(20px); animation:scaleIn .5s ease both;
+}
+.signin-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,var(--cyan),var(--violet),transparent); animation:topSweep 3s ease-in-out infinite; }
+@keyframes topSweep { 0%,100%{opacity:.4} 50%{opacity:1} }
+@keyframes scaleIn { from{opacity:0;transform:scale(.96)} to{opacity:1;transform:scale(1)} }
+.cc2 { position:absolute; width:14px; height:14px; }
+.cc2-tl{top:0;left:0;border-top:2px solid var(--cyan);border-left:2px solid var(--cyan);}
+.cc2-tr{top:0;right:0;border-top:2px solid var(--cyan);border-right:2px solid var(--cyan);}
+.cc2-bl{bottom:0;left:0;border-bottom:2px solid var(--violet);border-left:2px solid var(--violet);}
+.cc2-br{bottom:0;right:0;border-bottom:2px solid var(--violet);border-right:2px solid var(--violet);}
+.signin-logo { font-family:var(--font-display); font-size:1.1rem; font-weight:900; color:var(--cyan); letter-spacing:.18em; text-align:center; text-shadow:0 0 20px rgba(0,245,255,.6); margin-bottom:.3rem; }
+.signin-logo span { color:var(--green); }
+.signin-tagline { font-family:var(--font-mono); font-size:.68rem; color:var(--muted); text-align:center; letter-spacing:.14em; margin-bottom:2rem; }
+.signin-field { margin-bottom:1.2rem; position:relative; }
+.signin-field label { font-family:var(--font-mono); font-size:.68rem; color:var(--muted); letter-spacing:.12em; margin-bottom:.4rem; display:block; text-transform:uppercase; }
+.signin-input { width:100%; background:rgba(0,0,0,.6); border:1px solid rgba(0,245,255,.12); border-radius:2px; color:var(--text); padding:.75rem 1rem .75rem 2.8rem; font-family:var(--font-mono); font-size:.9rem; transition:all .25s; appearance:none; }
+.signin-input:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 0 2px rgba(0,245,255,.12); background:rgba(0,245,255,.02); }
+.signin-icon { position:absolute; left:.9rem; top:calc(50% + 10px); transform:translateY(-50%); color:var(--muted); width:16px; height:16px; transition:color .2s; }
+.signin-field:focus-within .signin-icon { color:var(--cyan); }
+.signin-btn { width:100%; height:48px; background:linear-gradient(135deg,#007799,var(--cyan)); border:none; border-radius:2px; cursor:pointer; font-family:var(--font-display); font-size:.82rem; font-weight:900; letter-spacing:.2em; color:#020408; text-transform:uppercase; transition:all .25s; position:relative; overflow:hidden; margin-top:.5rem; }
+.signin-btn:hover { box-shadow:0 8px 32px rgba(0,245,255,.35); transform:translateY(-2px); }
+.signin-btn:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+.divider-row { display:flex; align-items:center; gap:.8rem; margin:1.4rem 0; }
+.divider-row hr { flex:1; border:none; border-top:1px solid var(--border); }
+.divider-row span { font-family:var(--font-mono); font-size:.68rem; color:var(--muted); white-space:nowrap; }
+.signin-alert { margin-top:1rem; padding:.75rem 1rem; border-radius:2px; font-family:var(--font-mono); font-size:.78rem; display:none; }
+.signin-alert.show { display:block; }
+.signin-footer { text-align:center; margin-top:1.4rem; font-family:var(--font-mono); font-size:.72rem; color:var(--muted); }
+.signin-footer a { color:var(--cyan); text-decoration:none; }
+.data-ring { position:absolute; border-radius:50%; border:1px solid; animation:ringExpand linear infinite; pointer-events:none; }
+@keyframes ringExpand { from{transform:translate(-50%,-50%) scale(.2);opacity:.8} to{transform:translate(-50%,-50%) scale(1.4);opacity:0} }
+.pw-toggle { position:absolute; right:.8rem; top:calc(50% + 10px); transform:translateY(-50%); background:none; border:none; color:var(--muted); cursor:pointer; }
+.pw-toggle:hover { color:var(--cyan); }
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+<div class="data-ring" style="width:500px;height:500px;left:50%;top:50%;border-color:rgba(0,245,255,.04);animation-duration:6s;"></div>
+<div class="data-ring" style="width:380px;height:380px;left:50%;top:50%;border-color:rgba(191,95,255,.05);animation-duration:4.5s;animation-delay:-1.5s;"></div>
+
+<div class="signin-wrap">
+  <div class="robot-stage">
+    <svg viewBox="0 0 200 140" width="200" height="140">
+      <rect x="60" y="70" width="80" height="55" rx="6" fill="#0d1f38" stroke="rgba(0,245,255,.3)" stroke-width="1.2"/>
+      <rect x="80" y="82" width="40" height="24" rx="3" fill="rgba(0,245,255,.06)" stroke="rgba(0,245,255,.2)" stroke-width="1"/>
+      <rect x="87" y="88" width="26" height="12" rx="2" fill="rgba(0,245,255,.3)"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.8s" repeatCount="indefinite"/></rect>
+      <circle cx="92" cy="117" r="3" fill="rgba(0,255,136,.4)"><animate attributeName="r" values="2;4;2" dur="1.2s" repeatCount="indefinite"/></circle>
+      <circle cx="101" cy="117" r="3" fill="rgba(0,245,255,.4)"><animate attributeName="r" values="3;2;3" dur="1.5s" repeatCount="indefinite"/></circle>
+      <circle cx="110" cy="117" r="3" fill="rgba(191,95,255,.4)"><animate attributeName="r" values="2;4;2" dur="1s" repeatCount="indefinite"/></circle>
+      <rect x="72" y="28" width="56" height="40" rx="8" fill="#0d1f38" stroke="rgba(0,245,255,.35)" stroke-width="1.5"/>
+      <line x1="100" y1="28" x2="100" y2="14" stroke="rgba(0,245,255,.5)" stroke-width="1.5"/>
+      <circle cx="100" cy="11" r="4" fill="var(--cyan)"><animate attributeName="opacity" values="1;0.2;1" dur=".8s" repeatCount="indefinite"/></circle>
+      <rect x="82" y="38" width="16" height="10" rx="3" fill="rgba(0,245,255,.15)" stroke="rgba(0,245,255,.5)" stroke-width="1"/>
+      <rect x="102" y="38" width="16" height="10" rx="3" fill="rgba(0,245,255,.15)" stroke="rgba(0,245,255,.5)" stroke-width="1"/>
+      <rect x="88" y="41" width="4" height="4" rx="1" fill="var(--cyan)"><animateTransform attributeName="transform" type="translate" values="0,0;2,0;0,0;-2,0;0,0" dur="3s" repeatCount="indefinite"/></rect>
+      <rect x="108" y="41" width="4" height="4" rx="1" fill="var(--cyan)"><animateTransform attributeName="transform" type="translate" values="0,0;2,0;0,0;-2,0;0,0" dur="3s" begin=".2s" repeatCount="indefinite"/></rect>
+      <path d="M88 56 Q100 62 112 56" fill="none" stroke="rgba(0,245,255,.5)" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="34" y="72" width="26" height="12" rx="4" fill="#0d1f38" stroke="rgba(0,245,255,.2)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" values="0,47,78;8,47,78;0,47,78" dur="2s" repeatCount="indefinite"/></rect>
+      <rect x="140" y="72" width="26" height="12" rx="4" fill="#0d1f38" stroke="rgba(0,245,255,.2)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" values="0,153,78;-8,153,78;0,153,78" dur="2s" begin=".5s" repeatCount="indefinite"/></rect>
+    </svg>
+  </div>
+
+  <div class="signin-card">
+    <div class="cc2 cc2-tl"></div><div class="cc2 cc2-tr"></div>
+    <div class="cc2 cc2-bl"></div><div class="cc2 cc2-br"></div>
+    <div class="signin-logo">⚡ Low<span>Data</span> ML</div>
+    <div class="signin-tagline">NEURAL TRAINING STUDIO · SIGN IN</div>
+
+    <div class="signin-field">
+      <label>Username or Email</label>
+      <svg class="signin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+      <input class="signin-input" id="identInput" type="text" placeholder="username or email" autocomplete="username">
+    </div>
+
+    <div class="signin-field">
+      <label>Password</label>
+      <svg class="signin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input class="signin-input" id="passInput" type="password" placeholder="••••••••••••" autocomplete="current-password">
+      <button class="pw-toggle" type="button" onclick="togglePw()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+
+    <button class="signin-btn" id="loginBtn" onclick="doLogin()">ACCESS NEURAL STUDIO</button>
+
+    <div class="signin-alert" id="loginAlert"></div>
+
+    <div class="divider-row"><hr><span>new here?</span><hr></div>
+
+    <div class="signin-footer">
+      No account? <a href="/signup">Create free workspace →</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function togglePw() {
+  const inp = document.getElementById('passInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function showAlert(msg, type) {
+  const box = document.getElementById('loginAlert');
+  const colors = { error: ['rgba(255,51,85,.1)','rgba(255,51,85,.3)','var(--red)'], success: ['rgba(0,255,136,.08)','rgba(0,255,136,.25)','var(--green)'], warn: ['rgba(255,215,0,.08)','rgba(255,215,0,.3)','var(--gold)'] };
+  const [bg, border, color] = colors[type] || colors.error;
+  box.style.cssText = `background:${bg};border:1px solid ${border};color:${color}`;
+  box.textContent = msg; box.classList.add('show');
+}
+
+async function doLogin() {
+  const btn = document.getElementById('loginBtn');
+  const identifier = document.getElementById('identInput').value.trim();
+  const password = document.getElementById('passInput').value;
+  if (!identifier || !password) { showAlert('⚠ Please enter username/email and password.', 'warn'); return; }
+  btn.disabled = true; btn.textContent = 'AUTHENTICATING...';
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST', credentials: 'include',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({identifier, password})
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAlert('✓ Welcome back, ' + data.username + '! Redirecting...', 'success');
+      btn.textContent = 'SUCCESS ✓';
+      setTimeout(() => window.location.href = '/dashboard', 1000);
+    } else {
+      showAlert('✗ ' + (data.error || 'Invalid credentials'), 'error');
+      btn.disabled = false; btn.textContent = 'ACCESS NEURAL STUDIO';
+    }
+  } catch(e) {
+    showAlert('Network error. Please try again.', 'error');
+    btn.disabled = false; btn.textContent = 'ACCESS NEURAL STUDIO';
+  }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+<a href="/" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

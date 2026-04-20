@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preprocessing · LowData ML</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* ── Before/After comparison ── */
+.ba-wrap { display:grid; grid-template-columns:1fr auto 1fr; gap:1rem; align-items:start; margin-top:1rem; }
+@media(max-width:600px){ .ba-wrap{ grid-template-columns:1fr; } .ba-arrow{ display:none; } }
+
+.img-preview-box {
+  background:linear-gradient(135deg,rgba(13,31,56,.8),rgba(6,13,24,.8));
+  border:1px solid var(--border); border-radius:var(--radius);
+  padding:1.1rem; text-align:center; transition:border-color .25s;
+  position:relative; overflow:hidden;
+}
+.img-preview-box::before { content:''; position:absolute;top:0;left:0;right:0;height:1px; background:linear-gradient(90deg,transparent,rgba(0,245,255,.2),transparent); }
+.img-preview-box:hover { border-color:var(--border2); }
+.img-preview-box img { width:100%; max-height:200px; object-fit:contain; border-radius:var(--radius); background:rgba(0,0,0,.4); }
+
+.img-preview-label {
+  font-family:var(--font-mono); font-size:.64rem; color:var(--muted);
+  margin-bottom:.8rem; text-transform:uppercase; letter-spacing:.12em;
+  display:flex; align-items:center; justify-content:center; gap:.4rem;
+}
+.ba-arrow {
+  display:flex; align-items:center; justify-content:center;
+  color:var(--cyan); padding-top:3.5rem; font-size:1.6rem;
+  animation:arrowPulse 1.5s ease-in-out infinite;
+}
+@keyframes arrowPulse { 0%,100%{opacity:.4;transform:translateX(0)} 50%{opacity:1;transform:translateX(4px)} }
+
+/* ── Pipeline steps ── */
+.pipeline { display:flex; flex-direction:column; gap:.5rem; }
+.pipe-step {
+  display:flex; align-items:center; gap:1rem; padding:.8rem 1rem;
+  background:rgba(0,0,0,.3); border:1px solid var(--border); border-radius:var(--radius);
+  font-family:var(--font-mono); font-size:.8rem; color:var(--text2);
+  transition:all .25s; position:relative; overflow:hidden;
+}
+.pipe-step:hover { border-color:var(--border2); background:rgba(0,245,255,.02); }
+.pipe-step::before { content:''; position:absolute;left:0;top:0;bottom:0;width:2px; background:var(--cyan); transform:scaleY(0); transition:transform .3s; }
+.pipe-step:hover::before { transform:scaleY(1); }
+.pipe-step-num { width:24px;height:24px;border-radius:50%;background:rgba(0,245,255,.1);border:1px solid rgba(0,245,255,.3); display:flex;align-items:center;justify-content:center; font-size:.68rem;color:var(--cyan);flex-shrink:0; }
+.pipe-step-icon { width:28px;height:28px;flex-shrink:0;color:var(--cyan);opacity:.7; }
+
+/* ── Processing animation overlay ── */
+#processingOverlay {
+  display:none; position:fixed; inset:0; z-index:800;
+  background:rgba(2,4,8,.85); backdrop-filter:blur(8px);
+  align-items:center; justify-content:center; flex-direction:column; gap:1.5rem;
+}
+#processingOverlay.show { display:flex; }
+.proc-text { font-family:var(--font-display); font-size:1rem; font-weight:700; color:var(--cyan); letter-spacing:.2em; }
+.proc-sub  { font-family:var(--font-mono); font-size:.78rem; color:var(--muted); }
+
+/* ── Auth Topbar ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.88rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;text-decoration:none;flex-shrink:0;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.3rem;flex:1;overflow-x:auto;}
+.tnav{font-family:var(--font-mono);font-size:.64rem;color:var(--muted);text-decoration:none;padding:.3rem .6rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.tnav:hover,.tnav.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.topbar-user{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);flex-shrink:0;display:flex;align-items:center;gap:.5rem;}
+.ubadge{background:rgba(0,245,255,.06);border:1px solid rgba(0,245,255,.15);border-radius:2px;padding:.2rem .6rem;}
+.ulogout{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:var(--red);font-family:var(--font-mono);font-size:.66rem;padding:.25rem .7rem;border-radius:2px;cursor:pointer;}
+/* ── Dataset selector bar ── */
+.ds-select-bar{background:rgba(6,13,24,.85);border-bottom:1px solid var(--border);padding:.7rem 1.5rem;display:flex;align-items:center;gap:1rem;position:fixed;top:56px;left:0;right:0;z-index:99;backdrop-filter:blur(8px);flex-wrap:wrap;}
+.ds-select-label{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0;}
+.ds-sel{background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.12);border-radius:2px;color:var(--text);padding:.45rem .9rem;font-family:var(--font-mono);font-size:.78rem;cursor:pointer;min-width:220px;}
+.ds-sel:focus{outline:none;border-color:var(--cyan);}
+.ds-sel option{background:var(--deep);}
+.ds-info-chip{font-family:var(--font-mono);font-size:.65rem;color:var(--muted);}
+
+.page-content{padding-top:calc(56px + 52px + 1.5rem)!important;position:relative;z-index:10;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <a class="topbar-logo" href="/dashboard">⚡ Low<span>Data</span> ML</a>
+  <div class="topbar-nav"><a class="tnav" href="/dashboard" style="color:var(--green);border-bottom-color:transparent;">🏠 Home</a>
+    <a class="tnav" href="/datasets.html">📦 Datasets</a>
+    <a class="tnav " href="/data_analysis.html">📊 Analysis</a>
+    <a class="tnav active" href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="tnav " href="/augmentation.html">🔄 Augment</a>
+    <a class="tnav " href="/model_building.html">🏗️ Build</a>
+    <a class="tnav " href="/training.html">🚀 Train</a>
+    <a class="tnav " href="/evaluation.html">📈 Evaluate</a>
+    <a class="tnav" href="/prediction.html">🔮 Predict</a>
+    <a class="tnav" href="/models.html">🤖 Models</a>
+    <a class="tnav" href="/history.html">📜 History</a>
+  </div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-user">
+    <span class="ubadge" id="__ubadge">...</span>
+    <button class="ulogout" onclick="__doLogout()">LOGOUT</button>
+  </div>
+</div>
+<div class="ds-select-bar" id="__dsBar">
+  <span class="ds-select-label">Dataset:</span>
+  <select class="ds-sel" id="__dsSel" onchange="__dsChanged()">
+    <option value="">— Loading datasets... —</option>
+  </select>
+  <span class="ds-info-chip" id="__dsChip"></span>
+</div>
+
+
+<!-- Processing overlay with robot animation -->
+<div id="processingOverlay">
+  <svg viewBox="0 0 120 120" width="100" height="100">
+    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(0,245,255,.1)" stroke-width="2"/>
+    <circle cx="60" cy="60" r="50" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="80 235" stroke-linecap="round">
+      <animateTransform attributeName="transform" type="rotate" values="0 60 60;360 60 60" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="60" cy="60" r="36" fill="none" stroke="rgba(191,95,255,.2)" stroke-width="1.5"/>
+    <circle cx="60" cy="60" r="36" fill="none" stroke="var(--violet)" stroke-width="1.5" stroke-dasharray="50 176" stroke-linecap="round">
+      <animateTransform attributeName="transform" type="rotate" values="360 60 60;0 60 60" dur=".8s" repeatCount="indefinite"/>
+    </circle>
+    <rect x="46" y="46" width="28" height="28" rx="4" fill="rgba(0,245,255,.08)" stroke="rgba(0,245,255,.3)" stroke-width="1"/>
+    <rect x="52" y="52" width="16" height="16" rx="2" fill="var(--cyan)" opacity=".6">
+      <animate attributeName="opacity" values=".3;.9;.3" dur=".9s" repeatCount="indefinite"/>
+    </rect>
+  </svg>
+  <div class="proc-text">PROCESSING IMAGES</div>
+  <div class="proc-sub" id="procSubText">Resizing and normalising…</div>
+  <div style="width:260px;background:rgba(0,0,0,.5);border:1px solid var(--border);border-radius:0;height:4px;overflow:hidden;">
+    <div id="procBar" style="height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));width:0%;transition:width .4s ease;"></div>
+  </div>
+</div>
+
+<nav class="nav">
+  <span class="nav-brand">⚡ Low<span>Data</span> ML</span>
+  <div class="nav-links">
+    <a href="data_analysis.html"><span class="step-num">01 /</span> Analysis</a>
+    <a href="preprocessing.html" class="active"><span class="step-num">02 /</span> Preprocess</a>
+    <a href="augmentation.html"><span class="step-num">03 /</span> Augment</a>
+    <a href="model_building.html"><span class="step-num">04 /</span> Model</a>
+    <a href="training.html"><span class="step-num">05 /</span> Train</a>
+    <a href="evaluation.html"><span class="step-num">06 /</span> Evaluate</a>
+    <a href="prediction.html"><span class="step-num">07 /</span> Predict</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="parallax-hero animate-in">
+    <div class="hero-sweep"></div>
+    <div class="hero-content">
+      <div class="page-eyebrow">Step 02</div>
+      <h1 class="page-title">Data Preprocessing</h1>
+      <p class="page-sub">Resize images to a uniform size, convert to RGB, and discard corrupted files automatically.</p>
+    </div>
+  </div>
+
+  <div class="grid2 animate-in delay-1" style="align-items:start;margin-bottom:1.25rem;">
+
+    <div class="card" style="margin-bottom:0">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-cyan"></div>Configuration</div>
+      <div class="field"><label>Input Dataset Path</label><input class="input" id="inputPath" value="dataset"></div>
+      <div class="field"><label>Output Path</label><input class="input" id="outputPath" value="outputs/preprocessed"></div>
+      <div class="field">
+        <label>Target Image Size</label>
+        <div class="select-wrap">
+          <select class="select" id="imgSize">
+            <option value="128">128 × 128 — lightweight</option>
+            <option value="224" selected>224 × 224 — recommended</option>
+            <option value="299">299 × 299 — Inception-size</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="prepBtn" onclick="runPreprocessing()" style="width:100%;margin-top:.3rem;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Run Preprocessing
+      </button>
+      <div class="alert" id="alertBox"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-violet"></div>Processing Pipeline</div>
+      <div class="pipeline">
+        <div class="pipe-step"><div class="pipe-step-num">1</div><svg class="pipe-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Scan dataset folder recursively</div>
+        <div class="pipe-step"><div class="pipe-step-num">2</div><svg class="pipe-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>Validate & skip corrupted files</div>
+        <div class="pipe-step"><div class="pipe-step-num">3</div><svg class="pipe-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>Resize to target resolution</div>
+        <div class="pipe-step"><div class="pipe-step-num">4</div><svg class="pipe-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><line x1="2" y1="12" x2="22" y2="12"/></svg>Convert to RGB (3-channel)</div>
+        <div class="pipe-step"><div class="pipe-step-num">5</div><svg class="pipe-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save to output directory</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3 animate-in delay-2" id="statsGrid" style="display:none;margin-bottom:1.25rem;">
+    <div class="stat-box"><div class="stat-value" id="statProcessed">—</div><div class="stat-label">Images Processed</div></div>
+    <div class="stat-box"><div class="stat-value" id="statSkipped" style="color:var(--orange)">—</div><div class="stat-label">Skipped (corrupt)</div></div>
+    <div class="stat-box"><div class="stat-value" id="statSizeOut" style="color:var(--green)">—</div><div class="stat-label">Output Resolution</div></div>
+  </div>
+
+  <div class="card animate-in delay-3" id="previewCard" style="display:none">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-green"></div>Before → After Preview</div>
+    <div class="ba-wrap">
+      <div class="img-preview-box">
+        <div class="img-preview-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>Original</div>
+        <img id="imgBefore" src="" alt="before">
+      </div>
+      <div class="ba-arrow">→</div>
+      <div class="img-preview-box">
+        <div class="img-preview-label" style="color:var(--green)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Processed</div>
+        <img id="imgAfter" src="" alt="after">
+      </div>
+    </div>
+    <div id="outputInfo" style="margin-top:1rem;padding:.7rem 1rem;background:rgba(0,0,0,.3);border-radius:var(--radius);border:1px solid var(--border);font-family:var(--font-mono);font-size:.76rem;color:var(--muted);display:none;">
+      <span style="color:var(--green)">✓</span> Saved to: <span id="outputPathDisplay" style="color:var(--text2)"></span>
+    </div>
+  </div><button class="mob-menu-btn" id="__mobMenuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+</div>
+
+<script>
+function showAlert(msg,type){ const b=document.getElementById('alertBox'); b.innerHTML=msg; b.className=`alert show alert-${type}`; }
+
+function fakeProgress(cb){
+  const bar=document.getElementById('procBar');
+  const sub=document.getElementById('procSubText');
+  const msgs=['Scanning directory…','Validating files…','Resizing images…','Converting to RGB…','Saving outputs…'];
+  let pct=0,mi=0;
+  const iv=setInterval(()=>{
+    pct+=Math.random()*12+4; if(pct>95) pct=95;
+    bar.style.width=pct+'%';
+    if(mi<msgs.length-1 && pct>mi*22) sub.textContent=msgs[mi++];
+  },280);
+  return ()=>{ clearInterval(iv); bar.style.width='100%'; setTimeout(cb,400); };
+}
+
+async function runPreprocessing(){
+  const btn=document.getElementById('prepBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Processing...';
+  document.getElementById('processingOverlay').classList.add('show');
+  const done=fakeProgress(()=>{ document.getElementById('processingOverlay').classList.remove('show'); });
+  try{
+    const res=await fetch('/api/preprocess',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({dataset_name: __getSelectedDataset(),
+        output_path:document.getElementById('outputPath').value,
+        img_size:parseInt(document.getElementById('imgSize').value)})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||'Unknown error');
+    done();
+    document.getElementById('statProcessed').textContent=data.processed.toLocaleString();
+    document.getElementById('statSkipped').textContent=data.skipped;
+    document.getElementById('statSizeOut').textContent=data.img_size+'px';
+    document.getElementById('statsGrid').style.display='';
+    if(data.before_sample&&data.after_sample){
+      document.getElementById('imgBefore').src=data.before_sample;
+      document.getElementById('imgAfter').src=data.after_sample;
+      document.getElementById('previewCard').style.display='';
+      document.getElementById('outputPathDisplay').textContent=data.output_path;
+      document.getElementById('outputInfo').style.display='block';
+    }
+    showAlert(`✓ Done! ${data.processed.toLocaleString()} images processed${data.skipped>0?`, ${data.skipped} skipped`:'.'}`,'success');
+    __toast('✓ Preprocessing complete');
+  }catch(e){ done(); showAlert(`✕ ${e.message}`,'error'); }
+  finally{ btn.disabled=false; btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Run Preprocessing'; }
+}
+</script>
+
+<script>
+// ── Auth + Dataset global helpers ──────────────────────────────
+(function(){
+  async function __init(){
+    try{
+      const r=await fetch('/api/auth/me',{credentials:'include'});
+      if(!r.ok){window.location.href='/';return;}
+      const u=await r.json();
+      const b=document.getElementById('__ubadge');
+      if(b) b.textContent='@'+u.username;
+    }catch(e){window.location.href='/';}
+    __loadDatasets();
+  }
+  window.__doLogout=async function(){
+    await fetch('/api/auth/logout',{method:'POST',credentials:'include'});
+    window.location.href='/';
+  };
+  window.__loadDatasets=async function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    if(!sel) return;
+    try{
+      const r=await fetch('/api/datasets/list',{credentials:'include'});
+      const d=await r.json();
+      const ds=d.datasets||[];
+      if(!ds.length){
+        sel.innerHTML='<option value="">— No datasets uploaded —</option>';
+        if(chip) chip.textContent='Upload a dataset first';
+        return;
+      }
+      const saved=sessionStorage.getItem('__activeDataset')||'';
+      sel.innerHTML='<option value="">— Select dataset —</option>'+
+        ds.map(d=>`<option value="${d.name}" ${d.name===saved?'selected':''}>${d.name} (${d.total_images} imgs, ${(d.classes||[]).length} classes)</option>`).join('');
+      if(saved&&chip) __updateChip(ds.find(d=>d.name===saved));
+    }catch(e){}
+  };
+  window.__dsChanged=function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    const name=sel.value;
+    sessionStorage.setItem('__activeDataset',name);
+    fetch('/api/datasets/list',{credentials:'include'}).then(r=>r.json()).then(d=>{
+      const ds=(d.datasets||[]).find(x=>x.name===name);
+      __updateChip(ds);
+    });
+  };
+  window.__updateChip=function(ds){
+    const chip=document.getElementById('__dsChip');
+    if(!chip) return;
+    if(ds) chip.textContent=`${ds.total_images} images · ${(ds.classes||[]).join(', ')}`;
+    else chip.textContent='';
+  };
+  window.__getSelectedDataset=function(){
+    const sel=document.getElementById('__dsSel');
+    return sel?sel.value:(sessionStorage.getItem('__activeDataset')||'');
+  };
+  __init();
+})();
+</script>
+
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

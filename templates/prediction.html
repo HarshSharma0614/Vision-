@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prediction · LowData ML Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+.page-wrap{max-width:1100px;margin:0 auto;padding:6rem 1.5rem 3rem;position:relative;z-index:10;}
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.9rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.4rem;flex:1;overflow-x:auto;}
+.nav-link{font-family:var(--font-mono);font-size:.68rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.nav-link:hover,.nav-link.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.logout-btn{background:rgba(255,51,85,.08);border:1px solid rgba(255,51,85,.2);color:var(--red);font-family:var(--font-mono);font-size:.7rem;padding:.3rem .8rem;border-radius:2px;cursor:pointer;white-space:nowrap;}
+.page-title{font-family:var(--font-display);font-size:1.5rem;font-weight:900;color:var(--text);margin-bottom:.3rem;}
+.page-sub{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);margin-bottom:2rem;}
+.pred-layout{display:grid;grid-template-columns:1fr 1.4fr;gap:1.5rem;align-items:start;}
+@media(max-width:768px){.pred-layout{grid-template-columns:1fr;}}
+.card{background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9));border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,245,255,.2),transparent);}
+.card-title{font-family:var(--font-display);font-size:.88rem;font-weight:700;color:var(--text);letter-spacing:.06em;margin-bottom:1.2rem;}
+.field{margin-bottom:1.1rem;}
+.field label{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;display:block;margin-bottom:.4rem;}
+.sel{width:100%;background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.12);border-radius:2px;color:var(--text);padding:.7rem 1rem;font-family:var(--font-mono);font-size:.82rem;cursor:pointer;appearance:none;}
+.sel:focus{outline:none;border-color:var(--cyan);}
+.sel option{background:var(--deep);}
+.drop-zone{border:2px dashed rgba(0,245,255,.2);border-radius:var(--radius-lg);padding:2rem;text-align:center;cursor:pointer;transition:all .3s;background:rgba(13,31,56,.3);}
+.drop-zone:hover,.drop-zone.over{border-color:var(--cyan);}
+.drop-icon{font-size:2.2rem;margin-bottom:.6rem;display:block;animation:floatY 3s ease-in-out infinite;}
+.drop-text{font-family:var(--font-body);font-size:.95rem;font-weight:600;color:var(--text2);margin-bottom:.3rem;}
+.drop-sub{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);}
+#imgFile{display:none;}
+.img-preview-wrap{border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);background:var(--panel);margin:1rem 0;display:none;}
+.img-preview-wrap.show{display:block;}
+.img-preview{width:100%;display:block;max-height:300px;object-fit:contain;background:rgba(0,0,0,.6);}
+.img-fname{font-family:var(--font-mono);font-size:.62rem;color:var(--muted);padding:.5rem .7rem;text-align:center;border-top:1px solid var(--border);}
+.submit-btn{width:100%;height:48px;background:linear-gradient(135deg,#007799,var(--cyan));border:none;border-radius:2px;cursor:pointer;font-family:var(--font-display);font-size:.82rem;font-weight:900;letter-spacing:.2em;color:#020408;text-transform:uppercase;transition:all .25s;}
+.submit-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,245,255,.25);}
+.submit-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.result-card{background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9));border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;position:relative;display:none;}
+.result-card.show{display:block;}
+.result-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--green),var(--cyan));z-index:1;}
+.result-img-area{position:relative;}
+.result-img{width:100%;display:block;max-height:320px;object-fit:contain;background:rgba(0,0,0,.7);}
+.result-caption{position:absolute;bottom:0;left:0;right:0;padding:2rem .8rem .6rem;background:linear-gradient(transparent,rgba(0,0,0,.95));}
+.res-class{font-family:var(--font-display);font-size:1.8rem;font-weight:900;color:var(--text);}
+.res-conf{font-family:var(--font-mono);font-size:1rem;color:var(--green);}
+.result-body{padding:1.2rem;}
+.rlabel{font-family:var(--font-mono);font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem;}
+.conf-bar-bg{height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden;margin-bottom:1.2rem;}
+.conf-bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--green),var(--cyan));width:0%;transition:width 1.2s cubic-bezier(.34,1.56,.64,1);}
+.score-row{display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem;}
+.score-lbl{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);width:110px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.score-track{flex:1;height:5px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;}
+.score-fill{height:100%;border-radius:2px;transition:width .8s ease;}
+.score-pct{font-family:var(--font-mono);font-size:.62rem;color:var(--muted);width:36px;text-align:right;}
+.res-meta{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--border);font-family:var(--font-mono);font-size:.65rem;color:var(--muted);line-height:1.8;}
+.placeholder-card{text-align:center;padding:3rem 1rem;}
+.recent-row{display:flex;align-items:center;justify-content:space-between;margin:2rem 0 1rem;}
+.recent-title{font-family:var(--font-display);font-size:.9rem;font-weight:700;color:var(--text);}
+.recent-link{font-family:var(--font-mono);font-size:.65rem;color:var(--cyan);text-decoration:none;}
+.recent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:.7rem;}
+.rcard{background:rgba(13,31,56,.7);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:all .2s;}
+.rcard:hover{border-color:var(--border2);transform:translateY(-1px);}
+.rcard-img{width:100%;aspect-ratio:1;object-fit:cover;display:block;}
+.rcard-body{padding:.35rem .5rem;}
+.rcard-cls{font-family:var(--font-display);font-size:.66rem;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rcard-pct{font-family:var(--font-mono);font-size:.58rem;color:var(--green);}
+.alert-no-models{background:rgba(255,215,0,.06);border:1px solid rgba(255,215,0,.2);border-radius:var(--radius);padding:.8rem 1rem;font-family:var(--font-mono);font-size:.73rem;color:var(--gold);margin-bottom:1rem;display:none;}
+.alert-no-models.show{display:block;}
+.alert-no-models a{color:var(--cyan);}
+.spin{display:inline-block;width:18px;height:18px;border:2px solid rgba(2,4,8,.3);border-top-color:#020408;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <div class="topbar-logo"><a href="/dashboard" style="color:inherit;text-decoration:none;">⚡ Low<span>Data</span> ML</a></div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-nav"><a class="nav-link" href="/dashboard" style="color:var(--green);">🏠 Home</a>
+    <a class="nav-link" href="/datasets.html">📦 Datasets</a>
+    <a class="nav-link" href="/data_analysis.html">📊 Analysis</a>
+    <a class="nav-link" href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="nav-link" href="/augmentation.html">🔄 Augment</a>
+    <a class="nav-link" href="/model_building.html">🏗️ Build</a>
+    <a class="nav-link" href="/training.html">🚀 Train</a>
+    <a class="nav-link" href="/evaluation.html">📈 Evaluate</a>
+    <a class="nav-link active" href="/prediction.html">🔮 Predict</a>
+    <a class="nav-link" href="/models.html">🤖 Models</a>
+    <a class="nav-link" href="/history.html">📜 History</a>
+  </div>
+  <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+</div>
+
+<div class="page-wrap">
+  <div class="page-title">🔮 Prediction</div>
+  <div class="page-sub">Upload an image → choose your model → see class + confidence · Images and results saved to your private history</div>
+
+  <div class="pred-layout">
+    <!-- LEFT -->
+    <div>
+      <div class="card">
+        <div class="card-title">🎯 Configure Prediction</div>
+        <div class="alert-no-models" id="noModels">
+          ⚠ No trained models yet. <a href="/training.html">Train a model first</a> before predicting.
+        </div>
+        <div class="field">
+          <label>Select Model</label>
+          <select class="sel" id="modelSel" onchange="onModelChange()">
+            <option value="">— Loading... —</option>
+          </select>
+        </div>
+        <div id="modelInfoRow" style="display:none;font-family:var(--font-mono);font-size:.7rem;color:var(--cyan);margin-bottom:1rem;padding:.5rem .7rem;background:rgba(0,245,255,.04);border:1px solid rgba(0,245,255,.1);border-radius:2px;" id="modelInfoRow"></div>
+
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('imgFile').click()">
+          <span class="drop-icon">🖼️</span>
+          <div class="drop-text">Drop image here or click to browse</div>
+          <div class="drop-sub" id="dropSub">JPG · PNG · JPEG · BMP · WEBP</div>
+        </div>
+        <input type="file" id="imgFile" accept=".jpg,.jpeg,.png,.bmp,.webp" onchange="fileSelected(this)">
+
+        <div class="img-preview-wrap" id="previewWrap">
+          <img class="img-preview" id="previewImg" src="" alt="">
+          <div class="img-fname" id="previewFname"></div>
+        </div>
+
+        <button class="submit-btn" id="submitBtn" onclick="runPrediction()" disabled style="margin-top:.8rem;">
+          RUN PREDICTION
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="result-card" id="resultCard">
+        <div class="result-img-area">
+          <img class="result-img" id="resultImg" src="" alt="Result image">
+          <div class="result-caption">
+            <div class="res-class" id="resClass">—</div>
+            <div class="res-conf" id="resConf">—</div>
+          </div>
+        </div>
+        <div class="result-body">
+          <div class="rlabel">Confidence Score</div>
+          <div class="conf-bar-bg"><div class="conf-bar-fill" id="confFill"></div></div>
+          <div class="rlabel">All Class Probabilities</div>
+          <div id="allScores"></div>
+          <div class="res-meta" id="resMeta"></div>
+        </div>
+      </div>
+
+      <div class="card placeholder-card" id="placeholder">
+        <div style="font-size:3rem;opacity:.25;margin-bottom:1rem;animation:floatY 3s ease-in-out infinite">🔮</div>
+        <div style="font-family:var(--font-display);font-size:.9rem;color:var(--muted);margin-bottom:.5rem;">PREDICTION RESULT</div>
+        <div style="font-family:var(--font-mono);font-size:.68rem;color:var(--muted);">Select a model and upload an image<br>to see the result here</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent History Strip -->
+  <div class="recent-row">
+    <span class="recent-title">🕐 Recent Predictions</span>
+    <a class="recent-link" href="/history.html">View all →</a>
+  </div>
+  <div class="recent-grid" id="recentGrid">
+    <div style="grid-column:1/-1;font-family:var(--font-mono);font-size:.7rem;color:var(--muted);">Loading...</div>
+  </div>
+</div>
+
+<script>
+let models = [];
+let selFile = null;
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files[0]; if(f) handleFile(f); });
+
+function fileSelected(i) { if(i.files[0]) handleFile(i.files[0]); }
+
+function handleFile(f) {
+  if (!f.type.startsWith('image/')) { alert('Please select an image file'); return; }
+  selFile = f;
+  const url = URL.createObjectURL(f);
+  document.getElementById('previewImg').src = url;
+  document.getElementById('previewFname').textContent = f.name + ' · ' + (f.size/1024).toFixed(1) + ' KB';
+  document.getElementById('previewWrap').classList.add('show');
+  document.getElementById('dropSub').innerHTML = `✓ <strong style="color:var(--green)">${f.name}</strong>`;
+  dz.style.borderColor = 'var(--green)';
+  checkReady();
+}
+
+function checkReady() {
+  document.getElementById('submitBtn').disabled = !(selFile && document.getElementById('modelSel').value);
+}
+
+async function loadModels() {
+  const res = await fetch('/api/models/list', {credentials:'include'});
+  const data = await res.json();
+  models = data.models || [];
+  const sel = document.getElementById('modelSel');
+  if (!models.length) {
+    sel.innerHTML = '<option value="">— No models available —</option>';
+    document.getElementById('noModels').classList.add('show');
+    return;
+  }
+  document.getElementById('noModels').classList.remove('show');
+  sel.innerHTML = '<option value="">— Select a model —</option>' +
+    models.map(m => {
+      const acc = parseFloat(m.accuracy);
+      const p = acc <= 1 ? (acc*100).toFixed(1) : acc.toFixed(1);
+      return `<option value="${m.model_id}">${m.name} · ${m.model_type} · ${p}% acc · ${m.dataset_name}</option>`;
+    }).join('');
+
+  const urlModel = new URLSearchParams(location.search).get('model');
+  if (urlModel) { sel.value = urlModel; onModelChange(); }
+  checkReady();
+}
+
+function onModelChange() {
+  const id = document.getElementById('modelSel').value;
+  const m = models.find(x => x.model_id === id);
+  const row = document.getElementById('modelInfoRow');
+  if (m) {
+    const acc = parseFloat(m.accuracy);
+    const p = acc <= 1 ? (acc*100).toFixed(1) : acc.toFixed(1);
+    row.style.display = 'block';
+    row.textContent = `📊 Dataset: ${m.dataset_name}  ·  🤖 ${m.model_type}  ·  Best accuracy: ${p}%`;
+  } else {
+    row.style.display = 'none';
+  }
+  checkReady();
+}
+
+async function runPrediction() {
+  if (!selFile || !document.getElementById('modelSel').value) return;
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> PREDICTING...';
+
+  const fd = new FormData();
+  fd.append('image', selFile);
+  fd.append('model_id', document.getElementById('modelSel').value);
+
+  try {
+    const res = await fetch('/api/predict', {method:'POST', credentials:'include', body:fd});
+    const d = await res.json();
+    btn.textContent = 'RUN PREDICTION';
+    if (!res.ok) { alert(d.error || 'Prediction failed'); btn.disabled=false; return; }
+    showResult(d);
+    loadRecent();
+    checkReady();
+  } catch(e) {
+    btn.textContent = 'RUN PREDICTION'; btn.disabled=false;
+    alert('Error: ' + e.message);
+  }
+}
+
+function showResult(d) {
+  const conf = (parseFloat(d.confidence)*100).toFixed(1);
+  const m = models.find(x => x.model_id === document.getElementById('modelSel').value);
+
+  // Show the image returned by the server (persistent URL)
+  document.getElementById('resultImg').src = d.image_url;
+  document.getElementById('resClass').textContent = d.class || d.predicted_class || '—';
+  document.getElementById('resConf').textContent = conf + '% confidence';
+
+  setTimeout(() => { document.getElementById('confFill').style.width = conf + '%'; }, 80);
+
+  // All class scores
+  const scores = d.all_scores || {};
+  const colors = ['var(--cyan)','var(--violet)','var(--green)','var(--gold)','var(--pink)','var(--orange)'];
+  const entries = Object.entries(scores).sort((a,b) => b[1]-a[1]);
+  document.getElementById('allScores').innerHTML = entries.map(([cls,sc],i) => {
+    const p = (sc*100).toFixed(1);
+    return `<div class="score-row">
+      <div class="score-lbl">${cls}</div>
+      <div class="score-track"><div class="score-fill" style="width:0%;background:${colors[i%colors.length]}" data-w="${p}"></div></div>
+      <div class="score-pct">${p}%</div>
+    </div>`;
+  }).join('');
+  setTimeout(() => document.querySelectorAll('.score-fill').forEach(el => el.style.width = el.dataset.w+'%'), 200);
+
+  document.getElementById('resMeta').innerHTML =
+    `Model: <span style="color:var(--text2)">${m?m.name:'—'}</span><br>
+     Dataset: <span style="color:var(--text2)">${m?m.dataset_name:'—'}</span><br>
+     Prediction ID: <span style="color:var(--muted)">${d.pred_id||'—'}</span>`;
+
+  document.getElementById('resultCard').classList.add('show');
+  document.getElementById('placeholder').style.display = 'none';
+}
+
+async function loadRecent() {
+  const res = await fetch('/api/history', {credentials:'include'});
+  const d = await res.json();
+  const items = (d.history||[]).slice(0,8);
+  const el = document.getElementById('recentGrid');
+  if (!items.length) { el.innerHTML = '<div style="grid-column:1/-1;font-family:var(--font-mono);font-size:.7rem;color:var(--muted);">No predictions yet</div>'; return; }
+  el.innerHTML = items.map(h => {
+    const p = (parseFloat(h.confidence)*100).toFixed(0);
+    const fallback = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%230d1f38'/%3E%3Ctext x='50' y='55' text-anchor='middle' fill='%233d6080' font-size='28'%3E%F0%9F%93%B7%3C/text%3E%3C/svg%3E";
+    return `<div class="rcard" onclick="location.href='/history.html'">
+      <img class="rcard-img" src="${h.image_url}" alt="" loading="lazy" onerror="this.src='${fallback}'">
+      <div class="rcard-body">
+        <div class="rcard-cls">${h.predicted_class||'—'}</div>
+        <div class="rcard-pct">${p}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function doLogout() {
+  await fetch('/api/auth/logout', {method:'POST', credentials:'include'});
+  window.location.href = '/';
+}
+
+fetch('/api/auth/me', {credentials:'include'}).then(r => { if(!r.ok) window.location.href='/'; });
+loadModels();
+loadRecent();
+</script>
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

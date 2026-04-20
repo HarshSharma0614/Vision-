@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Augmentation · LowData ML</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+/* ── Transform tags ── */
+.tag-row { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.8rem; }
+.aug-tag {
+  background:rgba(0,0,0,.4); border:1px solid var(--border); border-radius:var(--radius);
+  padding:.25rem .7rem; font-family:var(--font-mono); font-size:.7rem; color:var(--text2);
+  display:flex;align-items:center;gap:.4rem; transition:all .2s; cursor:default;
+}
+.aug-tag:hover { border-color:var(--cyan); color:var(--cyan); background:rgba(0,245,255,.04); transform:translateY(-1px); }
+.aug-tag-dot { width:5px;height:5px;border-radius:50%; }
+
+/* ── Pair cards ── */
+.pair-card {
+  background:linear-gradient(135deg,rgba(13,31,56,.8),rgba(6,13,24,.8));
+  border:1px solid var(--border); border-radius:var(--radius);
+  padding:1rem; transition:all .25s; position:relative; overflow:hidden;
+}
+.pair-card::before { content:''; position:absolute;top:0;left:0;right:0;height:1px; background:linear-gradient(90deg,transparent,rgba(0,245,255,.15),transparent); }
+.pair-card:hover { border-color:var(--border2); transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.4); }
+.pair-class { font-family:var(--font-mono); font-size:.68rem; color:var(--green); letter-spacing:.08em; margin-bottom:.6rem; text-transform:uppercase; }
+.pair-imgs { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+.pair-imgs img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; background:rgba(0,0,0,.4); }
+.pair-lbl { font-family:var(--font-mono); font-size:.62rem; color:var(--muted); text-align:center; margin-top:.25rem; }
+.pair-lbl.aug { color:var(--cyan); }
+
+/* ── Expansion preview ── */
+.exp-preview {
+  padding:.85rem 1rem; background:rgba(0,0,0,.4); border-radius:var(--radius);
+  border:1px solid var(--border); margin-top:1rem;
+}
+.exp-label { font-family:var(--font-mono); font-size:.66rem; color:var(--muted); margin-bottom:.35rem; letter-spacing:.1em; text-transform:uppercase; }
+.exp-value { font-family:var(--font-display); font-size:1rem; font-weight:700; color:var(--cyan); }
+.exp-value span { color:var(--green); }
+
+/* ── Augmentation animation ── */
+@keyframes augPulse { 0%,100%{box-shadow:0 0 0 0 rgba(0,245,255,.3)} 50%{box-shadow:0 0 0 8px rgba(0,245,255,0)} }
+
+.pairs-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:.85rem; }
+
+/* ── Auth Topbar ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.88rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;text-decoration:none;flex-shrink:0;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.3rem;flex:1;overflow-x:auto;}
+.tnav{font-family:var(--font-mono);font-size:.64rem;color:var(--muted);text-decoration:none;padding:.3rem .6rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.tnav:hover,.tnav.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.topbar-user{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);flex-shrink:0;display:flex;align-items:center;gap:.5rem;}
+.ubadge{background:rgba(0,245,255,.06);border:1px solid rgba(0,245,255,.15);border-radius:2px;padding:.2rem .6rem;}
+.ulogout{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:var(--red);font-family:var(--font-mono);font-size:.66rem;padding:.25rem .7rem;border-radius:2px;cursor:pointer;}
+/* ── Dataset selector bar ── */
+.ds-select-bar{background:rgba(6,13,24,.85);border-bottom:1px solid var(--border);padding:.7rem 1.5rem;display:flex;align-items:center;gap:1rem;position:fixed;top:56px;left:0;right:0;z-index:99;backdrop-filter:blur(8px);flex-wrap:wrap;}
+.ds-select-label{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0;}
+.ds-sel{background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.12);border-radius:2px;color:var(--text);padding:.45rem .9rem;font-family:var(--font-mono);font-size:.78rem;cursor:pointer;min-width:220px;}
+.ds-sel:focus{outline:none;border-color:var(--cyan);}
+.ds-sel option{background:var(--deep);}
+.ds-info-chip{font-family:var(--font-mono);font-size:.65rem;color:var(--muted);}
+
+.page-content{padding-top:calc(56px + 52px + 1.5rem)!important;position:relative;z-index:10;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <a class="topbar-logo" href="/dashboard">⚡ Low<span>Data</span> ML</a>
+  <div class="topbar-nav"><a class="tnav" href="/dashboard" style="color:var(--green);border-bottom-color:transparent;">🏠 Home</a>
+    <a class="tnav" href="/datasets.html">📦 Datasets</a>
+    <a class="tnav " href="/data_analysis.html">📊 Analysis</a>
+    <a class="tnav " href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="tnav active" href="/augmentation.html">🔄 Augment</a>
+    <a class="tnav " href="/model_building.html">🏗️ Build</a>
+    <a class="tnav " href="/training.html">🚀 Train</a>
+    <a class="tnav " href="/evaluation.html">📈 Evaluate</a>
+    <a class="tnav" href="/prediction.html">🔮 Predict</a>
+    <a class="tnav" href="/models.html">🤖 Models</a>
+    <a class="tnav" href="/history.html">📜 History</a>
+  </div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-user">
+    <span class="ubadge" id="__ubadge">...</span>
+    <button class="ulogout" onclick="__doLogout()">LOGOUT</button>
+  </div>
+</div>
+<div class="ds-select-bar" id="__dsBar">
+  <span class="ds-select-label">Dataset:</span>
+  <select class="ds-sel" id="__dsSel" onchange="__dsChanged()">
+    <option value="">— Loading datasets... —</option>
+  </select>
+  <span class="ds-info-chip" id="__dsChip"></span>
+</div>
+
+
+<nav class="nav">
+  <span class="nav-brand">⚡ Low<span>Data</span> ML</span>
+  <div class="nav-links">
+    <a href="data_analysis.html"><span class="step-num">01 /</span> Analysis</a>
+    <a href="preprocessing.html"><span class="step-num">02 /</span> Preprocess</a>
+    <a href="augmentation.html" class="active"><span class="step-num">03 /</span> Augment</a>
+    <a href="model_building.html"><span class="step-num">04 /</span> Model</a>
+    <a href="training.html"><span class="step-num">05 /</span> Train</a>
+    <a href="evaluation.html"><span class="step-num">06 /</span> Evaluate</a>
+    <a href="prediction.html"><span class="step-num">07 /</span> Predict</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="parallax-hero animate-in">
+    <div class="hero-sweep"></div>
+    <div class="hero-content">
+      <div class="page-eyebrow">Step 03</div>
+      <h1 class="page-title">Data Augmentation</h1>
+      <p class="page-sub">Multiply your dataset with random flips, rotations, zoom, brightness and contrast shifts.</p>
+    </div>
+  </div>
+
+  <div class="grid2 animate-in delay-1" style="align-items:start;margin-bottom:1.25rem;">
+    <div class="card" style="margin-bottom:0">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-cyan"></div>Settings</div>
+      <div class="field"><label>Input Path (preprocessed)</label><input class="input" id="inputPath" value="outputs/preprocessed"></div>
+      <div class="field"><label>Output Path</label><input class="input" id="outputPath" value="outputs/augmented"></div>
+      <div class="field">
+        <label>Augmentation Factor</label>
+        <div class="select-wrap">
+          <select class="select" id="factor" onchange="updateExpansion()">
+            <option value="2">×2 — double the data</option>
+            <option value="3" selected>×3 — triple (recommended)</option>
+            <option value="5">×5 — aggressive</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="augBtn" onclick="runAugmentation()" style="width:100%;margin-top:.3rem;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+        Run Augmentation
+      </button>
+      <div class="alert" id="alertBox"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+      <div class="card-title"><div class="card-title-dot ctd-violet"></div>Applied Transforms</div>
+      <div class="tag-row">
+        <div class="aug-tag"><div class="aug-tag-dot" style="background:var(--cyan)"></div>↔ Horizontal Flip</div>
+        <div class="aug-tag"><div class="aug-tag-dot" style="background:var(--violet)"></div>↻ Rotation ±25°</div>
+        <div class="aug-tag"><div class="aug-tag-dot" style="background:var(--green)"></div>⊕ Zoom 85–115%</div>
+        <div class="aug-tag"><div class="aug-tag-dot" style="background:var(--gold)"></div>☀ Brightness</div>
+        <div class="aug-tag"><div class="aug-tag-dot" style="background:var(--pink)"></div>◑ Contrast</div>
+        <div class="aug-tag"><div class="aug-tag-dot" style="background:var(--orange)"></div>⇅ Vertical Flip</div>
+      </div>
+      <p style="font-family:var(--font-mono);font-size:.74rem;color:var(--muted);margin-top:1.1rem;line-height:1.7;">
+        Each image gets 2–4 random transforms applied. Originals are preserved unchanged.
+      </p>
+      <div class="exp-preview">
+        <div class="exp-label">Expected Expansion</div>
+        <div class="exp-value">N images → <span id="factorPreview">4×</span> N images</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3 animate-in delay-2" id="statsGrid" style="display:none;margin-bottom:1.25rem;">
+    <div class="stat-box"><div class="stat-value" id="statOrig">—</div><div class="stat-label">Original Images</div></div>
+    <div class="stat-box"><div class="stat-value" id="statAug" style="color:var(--green)">—</div><div class="stat-label">Generated Copies</div></div>
+    <div class="stat-box"><div class="stat-value" id="statTotal" style="color:var(--gold)">—</div><div class="stat-label">Total Dataset</div></div>
+  </div>
+
+  <div class="card animate-in delay-3" id="previewCard" style="display:none">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-green"></div>Preview — Original vs Augmented</div>
+    <div class="pairs-grid" id="pairsGrid"></div>
+  </div>
+</div>
+
+<script>
+function showAlert(msg,type){ const b=document.getElementById('alertBox'); b.innerHTML=msg; b.className=`alert show alert-${type}`; }
+function updateExpansion(){ const f=parseInt(document.getElementById('factor').value); document.getElementById('factorPreview').textContent=(f+1)+'×'; }
+
+async function runAugmentation(){
+  const btn=document.getElementById('augBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Augmenting...';
+  btn.style.animation='augPulse .6s ease-in-out infinite';
+  try{
+    const res=await fetch('/api/augment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({dataset_name: __getSelectedDataset(),
+        output_path:document.getElementById('outputPath').value,
+        augment_factor:parseInt(document.getElementById('factor').value)})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||'Unknown error');
+    document.getElementById('statOrig').textContent=data.original_count.toLocaleString();
+    document.getElementById('statAug').textContent=data.augmented_count.toLocaleString();
+    document.getElementById('statTotal').textContent=data.total_images.toLocaleString();
+    document.getElementById('statsGrid').style.display='';
+    if(data.previews&&data.previews.length){
+      document.getElementById('pairsGrid').innerHTML=data.previews.map((p,i)=>`
+        <div class="pair-card" style="animation:fadeUp .4s ease ${i*.08}s both">
+          <div class="pair-class">${p.class}</div>
+          <div class="pair-imgs">
+            <div><img src="${p.original}" alt="original" loading="lazy"><div class="pair-lbl">Original</div></div>
+            <div><img src="${p.augmented}" alt="augmented" loading="lazy"><div class="pair-lbl aug">Augmented</div></div>
+          </div><button class="mob-menu-btn" id="__mobMenuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        </div>`).join('');
+      document.getElementById('previewCard').style.display='';
+    }
+    showAlert(`✓ Done! ${data.total_images.toLocaleString()} total images — ${data.original_count} original + ${data.augmented_count} generated.`,'success');
+    __toast('✓ Augmentation complete — dataset expanded');
+  }catch(e){ showAlert(`✕ ${e.message}`,'error'); }
+  finally{
+    btn.disabled=false; btn.style.animation='';
+    btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg> Run Augmentation';
+  }
+}
+</script>
+
+<script>
+// ── Auth + Dataset global helpers ──────────────────────────────
+(function(){
+  async function __init(){
+    try{
+      const r=await fetch('/api/auth/me',{credentials:'include'});
+      if(!r.ok){window.location.href='/';return;}
+      const u=await r.json();
+      const b=document.getElementById('__ubadge');
+      if(b) b.textContent='@'+u.username;
+    }catch(e){window.location.href='/';}
+    __loadDatasets();
+  }
+  window.__doLogout=async function(){
+    await fetch('/api/auth/logout',{method:'POST',credentials:'include'});
+    window.location.href='/';
+  };
+  window.__loadDatasets=async function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    if(!sel) return;
+    try{
+      const r=await fetch('/api/datasets/list',{credentials:'include'});
+      const d=await r.json();
+      const ds=d.datasets||[];
+      if(!ds.length){
+        sel.innerHTML='<option value="">— No datasets uploaded —</option>';
+        if(chip) chip.textContent='Upload a dataset first';
+        return;
+      }
+      const saved=sessionStorage.getItem('__activeDataset')||'';
+      sel.innerHTML='<option value="">— Select dataset —</option>'+
+        ds.map(d=>`<option value="${d.name}" ${d.name===saved?'selected':''}>${d.name} (${d.total_images} imgs, ${(d.classes||[]).length} classes)</option>`).join('');
+      if(saved&&chip) __updateChip(ds.find(d=>d.name===saved));
+    }catch(e){}
+  };
+  window.__dsChanged=function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    const name=sel.value;
+    sessionStorage.setItem('__activeDataset',name);
+    fetch('/api/datasets/list',{credentials:'include'}).then(r=>r.json()).then(d=>{
+      const ds=(d.datasets||[]).find(x=>x.name===name);
+      __updateChip(ds);
+    });
+  };
+  window.__updateChip=function(ds){
+    const chip=document.getElementById('__dsChip');
+    if(!chip) return;
+    if(ds) chip.textContent=`${ds.total_images} images · ${(ds.classes||[]).join(', ')}`;
+    else chip.textContent='';
+  };
+  window.__getSelectedDataset=function(){
+    const sel=document.getElementById('__dsSel');
+    return sel?sel.value:(sessionStorage.getItem('__activeDataset')||'');
+  };
+  __init();
+})();
+</script>
+
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

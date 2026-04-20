@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History · LowData ML Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+.page-wrap{max-width:1100px;margin:0 auto;padding:6rem 1.5rem 3rem;position:relative;z-index:10;}
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.9rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.4rem;flex:1;overflow-x:auto;}
+.nav-link{font-family:var(--font-mono);font-size:.68rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.nav-link:hover,.nav-link.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.logout-btn{background:rgba(255,51,85,.08);border:1px solid rgba(255,51,85,.2);color:var(--red);font-family:var(--font-mono);font-size:.7rem;padding:.3rem .8rem;border-radius:2px;cursor:pointer;white-space:nowrap;}
+.page-title{font-family:var(--font-display);font-size:1.5rem;font-weight:900;color:var(--text);margin-bottom:.3rem;}
+.page-sub{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);margin-bottom:2rem;}
+
+.toolbar{display:flex;align-items:center;gap:.8rem;margin-bottom:1.5rem;flex-wrap:wrap;}
+.filter-inp{background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:2px;color:var(--text);padding:.5rem 1rem;font-family:var(--font-mono);font-size:.75rem;min-width:200px;}
+.filter-inp:focus{outline:none;border-color:var(--cyan);}
+.view-toggle{display:flex;border:1px solid var(--border);border-radius:2px;overflow:hidden;}
+.vt-btn{background:none;border:none;color:var(--muted);padding:.4rem .8rem;cursor:pointer;font-size:1rem;transition:all .2s;}
+.vt-btn.active{background:rgba(0,245,255,.08);color:var(--cyan);}
+.clear-btn{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:rgba(255,51,85,.7);font-family:var(--font-mono);font-size:.7rem;padding:.4rem 1rem;border-radius:2px;cursor:pointer;margin-left:auto;}
+.clear-btn:hover{background:rgba(255,51,85,.12);color:var(--red);}
+.count-badge{font-family:var(--font-mono);font-size:.68rem;background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.15);color:var(--green);padding:.2rem .6rem;border-radius:2px;}
+
+/* Grid view */
+.hist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem;}
+.hist-card{background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9));border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:all .25s;cursor:pointer;}
+.hist-card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.5);}
+.hist-img-wrap{position:relative;aspect-ratio:1;overflow:hidden;background:var(--panel);}
+.hist-img{width:100%;height:100%;object-fit:cover;transition:transform .3s;}
+.hist-card:hover .hist-img{transform:scale(1.05);}
+.hist-overlay{position:absolute;bottom:0;left:0;right:0;padding:.8rem .6rem .4rem;background:linear-gradient(transparent,rgba(0,0,0,.9));}
+.hist-class{font-family:var(--font-display);font-size:.85rem;font-weight:700;color:var(--text);}
+.hist-conf{font-family:var(--font-mono);font-size:.7rem;color:var(--green);}
+.hist-meta{padding:.7rem .8rem;}
+.hist-model{font-family:var(--font-mono);font-size:.62rem;color:var(--muted);margin-bottom:.2rem;}
+.hist-date{font-family:var(--font-mono);font-size:.6rem;color:var(--muted);}
+
+/* List view */
+.hist-list{display:flex;flex-direction:column;gap:.6rem;}
+.hist-row{background:linear-gradient(135deg,rgba(13,31,56,.85),rgba(6,13,24,.85));border:1px solid var(--border);border-radius:var(--radius-lg);padding:.8rem 1rem;display:flex;align-items:center;gap:1rem;transition:border-color .2s;}
+.hist-row:hover{border-color:var(--border2);}
+.hist-row-thumb{width:56px;height:56px;border-radius:4px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;}
+.hist-row-info{flex:1;min-width:0;}
+.hist-row-file{font-family:var(--font-mono);font-size:.75rem;color:var(--text);margin-bottom:.2rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hist-row-meta{font-family:var(--font-mono);font-size:.63rem;color:var(--muted);}
+.hist-row-pred{text-align:right;flex-shrink:0;}
+.hist-row-class{font-family:var(--font-display);font-size:.9rem;font-weight:700;color:var(--text);}
+.hist-row-conf{font-family:var(--font-mono);font-size:.72rem;color:var(--green);}
+
+/* Conf badge */
+.conf-chip{display:inline-block;padding:.1rem .5rem;border-radius:2px;font-family:var(--font-mono);font-size:.65rem;font-weight:700;}
+.conf-high{background:rgba(0,255,136,.1);color:var(--green);border:1px solid rgba(0,255,136,.2);}
+.conf-mid{background:rgba(255,215,0,.08);color:var(--gold);border:1px solid rgba(255,215,0,.2);}
+.conf-low{background:rgba(255,51,85,.08);color:var(--red);border:1px solid rgba(255,51,85,.2);}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:none;align-items:center;justify-content:center;padding:1rem;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-lg);max-width:700px;width:100%;max-height:90vh;overflow-y:auto;position:relative;padding:1.5rem;}
+.modal-close{position:absolute;top:.8rem;right:.8rem;background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;transition:color .2s;}
+.modal-close:hover{color:var(--red);}
+.modal-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:1.5rem;}
+@media(max-width:500px){.modal-grid{grid-template-columns:1fr;}}
+.modal-img{width:100%;border-radius:var(--radius);border:1px solid var(--border);}
+.modal-label{font-family:var(--font-mono);font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.3rem;}
+.modal-class{font-family:var(--font-display);font-size:1.8rem;font-weight:900;color:var(--text);margin-bottom:.3rem;}
+.modal-conf{font-family:var(--font-mono);font-size:1rem;color:var(--green);margin-bottom:1rem;}
+.detail-row{display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid var(--border);}
+.detail-key{font-family:var(--font-mono);font-size:.68rem;color:var(--muted);}
+.detail-val{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);}
+
+/* Conf bar */
+.conf-bar-wrap{margin-top:.8rem;}
+.conf-bar-bg{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;}
+.conf-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--cyan));transition:width 1s ease;}
+
+.empty-state{text-align:center;padding:4rem 1rem;}
+.empty-state .es-icon{font-size:4rem;opacity:.3;margin-bottom:1rem;}
+.empty-state p{font-family:var(--font-mono);font-size:.78rem;color:var(--muted);margin-bottom:1rem;}
+.cta-btn{display:inline-block;background:linear-gradient(135deg,#007799,var(--cyan));color:#020408;font-family:var(--font-display);font-size:.75rem;font-weight:700;letter-spacing:.12em;padding:.65rem 1.4rem;border-radius:2px;text-decoration:none;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <div class="topbar-logo"><a href="/dashboard" style="color:inherit;text-decoration:none;">⚡ Low<span>Data</span> ML</a></div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-nav"><a class="nav-link" href="/dashboard" style="color:var(--green);">🏠 Home</a>
+    <a class="nav-link" href="/datasets.html">📦 Datasets</a>
+    <a class="nav-link" href="/data_analysis.html">📊 Analysis</a>
+    <a class="nav-link" href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="nav-link" href="/augmentation.html">🔄 Augment</a>
+    <a class="nav-link" href="/model_building.html">🏗️ Build</a>
+    <a class="nav-link" href="/training.html">🚀 Train</a>
+    <a class="nav-link" href="/evaluation.html">📈 Evaluate</a>
+    <a class="nav-link" href="/prediction.html">🔮 Predict</a>
+    <a class="nav-link" href="/models.html">🤖 Models</a>
+    <a class="nav-link active" href="/history.html">📜 History</a>
+  </div>
+  <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+</div>
+
+<div class="page-wrap">
+  <div class="page-title">📜 Prediction History</div>
+  <div class="page-sub">All images you've submitted for prediction · Private to your account only</div>
+
+  <div class="toolbar">
+    <input class="filter-inp" id="filterInp" type="text" placeholder="Filter by class, model, filename..." oninput="filterHistory()">
+    <span class="count-badge" id="countBadge">0 predictions</span>
+    <div class="view-toggle">
+      <button class="vt-btn active" id="vtGrid" onclick="setView('grid')" title="Grid view">⊞</button>
+      <button class="vt-btn" id="vtList" onclick="setView('list')" title="List view">☰</button>
+    </div>
+    <button class="clear-btn" onclick="clearHistory()">🗑 CLEAR HISTORY</button>
+  </div>
+
+  <div id="histContainer"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-grid">
+      <div>
+        <img class="modal-img" id="modalImg" src="" alt="Predicted image">
+      </div>
+      <div>
+        <div class="modal-label">PREDICTED CLASS</div>
+        <div class="modal-class" id="modalClass">—</div>
+        <div class="modal-label">CONFIDENCE SCORE</div>
+        <div class="modal-conf" id="modalConf">—</div>
+        <div class="conf-bar-wrap">
+          <div class="conf-bar-bg"><div class="conf-bar-fill" id="modalConfBar" style="width:0%"></div></div>
+        </div>
+        <div style="margin-top:1.2rem;">
+          <div class="detail-row"><span class="detail-key">File</span><span class="detail-val" id="mdFile"></span></div>
+          <div class="detail-row"><span class="detail-key">Model</span><span class="detail-val" id="mdModel"></span></div>
+          <div class="detail-row"><span class="detail-key">Dataset</span><span class="detail-val" id="mdDataset"></span></div>
+          <div class="detail-row"><span class="detail-key">Date</span><span class="detail-val" id="mdDate"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let allHistory = [];
+let currentView = 'grid';
+
+async function loadHistory() {
+  try {
+    const res = await fetch('/api/history', {credentials:'include'});
+    const data = await res.json();
+    allHistory = data.history || [];
+    renderHistory(allHistory);
+  } catch(e) {}
+}
+
+function filterHistory() {
+  const q = document.getElementById('filterInp').value.toLowerCase();
+  renderHistory(allHistory.filter(h =>
+    (h.predicted_class||'').toLowerCase().includes(q) ||
+    (h.model_used||'').toLowerCase().includes(q) ||
+    (h.image_filename||'').toLowerCase().includes(q)
+  ));
+}
+
+function confClass(c) {
+  const v = parseFloat(c) * 100;
+  return v >= 80 ? 'conf-high' : v >= 60 ? 'conf-mid' : 'conf-low';
+}
+
+function renderHistory(items) {
+  document.getElementById('countBadge').textContent = items.length + ' prediction' + (items.length !== 1 ? 's' : '');
+  const el = document.getElementById('histContainer');
+  if (!items.length) {
+    el.innerHTML = `<div class="empty-state"><div class="es-icon">🔮</div><p>No predictions yet.<br>Go to Prediction to analyze your first image!</p><a class="cta-btn" href="/prediction.html">MAKE A PREDICTION →</a></div>`;
+    return;
+  }
+
+  if (currentView === 'grid') {
+    el.innerHTML = `<div class="hist-grid">${items.map((h,i) => {
+      const conf = (parseFloat(h.confidence) * 100).toFixed(1);
+      return `<div class="hist-card" onclick="showModal(${i})">
+        <div class="hist-img-wrap">
+          <img class="hist-img" src="${h.image_url}" alt="${h.image_filename}" loading="lazy" onerror="this.src='data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\'><rect width=\'200\' height=\'200\' fill=\'%230d1f38\'/><text x=\'100\' y=\'105\' text-anchor=\'middle\' fill=\'%233d6080\' font-size=\'40\'>📷</text></svg>'">
+          <div class="hist-overlay">
+            <div class="hist-class">${h.predicted_class || '—'}</div>
+            <div class="hist-conf">${conf}%</div>
+          </div>
+        </div>
+        <div class="hist-meta">
+          <div class="hist-model">🤖 ${h.model_used}</div>
+          <div class="hist-date">${new Date(h.predicted_at).toLocaleString()}</div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    el.innerHTML = `<div class="hist-list">${items.map((h,i) => {
+      const conf = (parseFloat(h.confidence) * 100).toFixed(1);
+      return `<div class="hist-row" onclick="showModal(${i})" style="cursor:pointer">
+        <img class="hist-row-thumb" src="${h.image_url}" alt="" loading="lazy" onerror="this.src='data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'56\' height=\'56\'><rect width=\'56\' height=\'56\' fill=\'%230d1f38\'/><text x=\'28\' y=\'34\' text-anchor=\'middle\' fill=\'%233d6080\' font-size=\'22\'>📷</text></svg>'">
+        <div class="hist-row-info">
+          <div class="hist-row-file">${h.image_filename}</div>
+          <div class="hist-row-meta">🤖 ${h.model_used} · 📊 ${h.dataset_used} · ${new Date(h.predicted_at).toLocaleString()}</div>
+        </div>
+        <div class="hist-row-pred">
+          <div class="hist-row-class">${h.predicted_class || '—'}</div>
+          <div class="hist-row-conf">${conf}% <span class="conf-chip ${confClass(h.confidence)}">${conf}%</span></div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('vtGrid').classList.toggle('active', v==='grid');
+  document.getElementById('vtList').classList.toggle('active', v==='list');
+  filterHistory();
+}
+
+function showModal(idx) {
+  const h = allHistory[idx];
+  if (!h) return;
+  const conf = (parseFloat(h.confidence) * 100).toFixed(1);
+  document.getElementById('modalImg').src = h.image_url;
+  document.getElementById('modalClass').textContent = h.predicted_class || '—';
+  document.getElementById('modalConf').textContent = conf + '%';
+  document.getElementById('modalConfBar').style.width = conf + '%';
+  document.getElementById('mdFile').textContent = h.image_filename;
+  document.getElementById('mdModel').textContent = h.model_used;
+  document.getElementById('mdDataset').textContent = h.dataset_used;
+  document.getElementById('mdDate').textContent = new Date(h.predicted_at).toLocaleString();
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all prediction history? This also deletes saved images.')) return;
+  await fetch('/api/history/clear', {method:'DELETE', credentials:'include'});
+  allHistory = [];
+  renderHistory([]);
+}
+
+async function doLogout() {
+  await fetch('/api/auth/logout', {method:'POST', credentials:'include'});
+  window.location.href = '/';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+fetch('/api/auth/me', {credentials:'include'}).then(r => { if (!r.ok) window.location.href = '/'; });
+loadHistory();
+</script>
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

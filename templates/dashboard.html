@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · LowData ML Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+.page-wrap { max-width:1200px; margin:0 auto; padding:6rem 1.5rem 3rem; position:relative; z-index:10; }
+.topbar { position:fixed; top:0; left:0; right:0; height:56px; background:rgba(6,13,24,.95); border-bottom:1px solid var(--border); display:flex; align-items:center; padding:0 1.5rem; gap:1rem; z-index:100; backdrop-filter:blur(10px); }
+.topbar-logo { font-family:var(--font-display); font-size:.9rem; font-weight:900; color:var(--cyan); letter-spacing:.15em; flex:1; }
+.topbar-logo span { color:var(--green); }
+.topbar-user { font-family:var(--font-mono); font-size:.72rem; color:var(--text2); display:flex; align-items:center; gap:.6rem; }
+.user-badge { background:rgba(0,245,255,.08); border:1px solid rgba(0,245,255,.2); border-radius:2px; padding:.25rem .7rem; }
+.logout-btn { background:rgba(255,51,85,.08); border:1px solid rgba(255,51,85,.2); color:var(--red); font-family:var(--font-mono); font-size:.7rem; padding:.3rem .8rem; border-radius:2px; cursor:pointer; transition:all .2s; letter-spacing:.08em; }
+.logout-btn:hover { background:rgba(255,51,85,.15); }
+
+/* Stats row */
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:2.5rem; }
+@media(max-width:680px){ .stats-row{ grid-template-columns:1fr 1fr; } }
+.stat-card { background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9)); border:1px solid var(--border); border-radius:var(--radius-lg); padding:1.3rem; position:relative; overflow:hidden; transition:border-color .25s; }
+.stat-card:hover { border-color:var(--border2); }
+.stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+.sc-ds::before { background:linear-gradient(90deg,var(--cyan),transparent); }
+.sc-md::before { background:linear-gradient(90deg,var(--violet),transparent); }
+.sc-pr::before { background:linear-gradient(90deg,var(--green),transparent); }
+.sc-ac::before { background:linear-gradient(90deg,var(--gold),transparent); }
+.stat-num { font-family:var(--font-display); font-size:2rem; font-weight:900; line-height:1; margin-bottom:.3rem; }
+.stat-lbl { font-family:var(--font-mono); font-size:.66rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+
+/* Section */
+.section { margin-bottom:2.5rem; }
+.section-hdr { display:flex; align-items:center; gap:.8rem; margin-bottom:1.2rem; }
+.section-title { font-family:var(--font-display); font-size:1rem; font-weight:700; color:var(--text); letter-spacing:.06em; }
+.section-badge { font-family:var(--font-mono); font-size:.64rem; color:var(--muted); background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:2px; padding:.1rem .5rem; }
+
+/* Workflow cards */
+.workflow-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1rem; }
+.wf-card { background:linear-gradient(135deg,rgba(13,31,56,.85),rgba(6,13,24,.85)); border:1px solid var(--border); border-radius:var(--radius-lg); padding:1.2rem; cursor:pointer; transition:all .25s; position:relative; overflow:hidden; text-decoration:none; display:block; }
+.wf-card:hover { border-color:var(--border2); transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.4); }
+.wf-card::after { content:''; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 0%, rgba(0,245,255,.04), transparent 60%); opacity:0; transition:opacity .3s; }
+.wf-card:hover::after { opacity:1; }
+.wf-num { font-family:var(--font-display); font-size:2rem; font-weight:900; opacity:.12; position:absolute; top:.5rem; right:.8rem; }
+.wf-icon { font-size:1.6rem; margin-bottom:.7rem; }
+.wf-name { font-family:var(--font-display); font-size:.78rem; font-weight:700; color:var(--text); letter-spacing:.08em; margin-bottom:.3rem; }
+.wf-desc { font-family:var(--font-mono); font-size:.65rem; color:var(--muted); line-height:1.5; }
+.wf-arrow { position:absolute; bottom:.8rem; right:.9rem; color:var(--muted); font-size:.9rem; transition:all .2s; }
+.wf-card:hover .wf-arrow { color:var(--cyan); transform:translateX(3px); }
+
+/* Quick actions */
+.qa-row { display:flex; gap:.8rem; flex-wrap:wrap; }
+.qa-btn { background:rgba(0,245,255,.06); border:1px solid rgba(0,245,255,.15); color:var(--cyan); font-family:var(--font-mono); font-size:.72rem; padding:.6rem 1.2rem; border-radius:2px; cursor:pointer; transition:all .2s; letter-spacing:.08em; text-decoration:none; display:inline-flex; align-items:center; gap:.4rem; }
+.qa-btn:hover { background:rgba(0,245,255,.12); border-color:rgba(0,245,255,.35); }
+.qa-btn.violet { border-color:rgba(191,95,255,.2); color:var(--violet); background:rgba(191,95,255,.06); }
+.qa-btn.violet:hover { background:rgba(191,95,255,.12); border-color:rgba(191,95,255,.4); }
+.qa-btn.green { border-color:rgba(0,255,136,.2); color:var(--green); background:rgba(0,255,136,.05); }
+
+/* Welcome banner */
+.welcome-banner { background:linear-gradient(135deg,rgba(0,245,255,.04),rgba(191,95,255,.04)); border:1px solid rgba(0,245,255,.12); border-radius:var(--radius-lg); padding:1.5rem 2rem; margin-bottom:2rem; display:flex; align-items:center; gap:1.5rem; }
+.wb-text h2 { font-family:var(--font-display); font-size:1.2rem; font-weight:900; color:var(--text); margin-bottom:.3rem; }
+.wb-text p { font-family:var(--font-mono); font-size:.72rem; color:var(--muted); line-height:1.6; }
+.wb-icon { font-size:3rem; flex-shrink:0; }
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-logo">⚡ Low<span>Data</span> ML Studio</div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-user">
+    <span class="user-badge" id="userBadge">Loading...</span>
+    <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+  </div>
+</div>
+
+<div class="page-wrap">
+
+  <div class="welcome-banner">
+    <div class="wb-icon">🧠</div>
+    <div class="wb-text">
+      <h2>Welcome back, <span id="welcomeName" style="color:var(--cyan)">...</span></h2>
+      <p>Your personal ML workspace — datasets, models and predictions are private to your account only.</p>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card sc-ds">
+      <div class="stat-num" style="color:var(--cyan)" id="st-datasets">—</div>
+      <div class="stat-lbl">Datasets</div>
+    </div>
+    <div class="stat-card sc-md">
+      <div class="stat-num" style="color:var(--violet)" id="st-models">—</div>
+      <div class="stat-lbl">Models Trained</div>
+    </div>
+    <div class="stat-card sc-pr">
+      <div class="stat-num" style="color:var(--green)" id="st-preds">—</div>
+      <div class="stat-lbl">Predictions Made</div>
+    </div>
+    <div class="stat-card sc-ac">
+      <div class="stat-num" style="color:var(--gold)" id="st-acc">—%</div>
+      <div class="stat-lbl">Best Accuracy</div>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="section">
+    <div class="section-hdr">
+      <div class="section-title">Quick Actions</div>
+    </div>
+    <div class="qa-row">
+      <a class="qa-btn" href="/datasets.html">📂 Upload Dataset</a>
+      <a class="qa-btn violet" href="/prediction.html">🔮 Make Prediction</a>
+      <a class="qa-btn violet" href="/models.html">🤖 My Models</a>
+      <a class="qa-btn green" href="/history.html">📜 View History</a>
+    </div>
+  </div>
+
+  <!-- ML Workflow -->
+  <div class="section">
+    <div class="section-hdr">
+      <div class="section-title">ML Pipeline</div>
+      <div class="section-badge">Follow steps in order</div>
+    </div>
+    <div class="workflow-grid">
+      <a class="wf-card" href="/datasets.html">
+        <div class="wf-num">0</div>
+        <div class="wf-icon">📦</div>
+        <div class="wf-name">Datasets</div>
+        <div class="wf-desc">Upload & manage your training datasets</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/data_analysis.html">
+        <div class="wf-num">1</div>
+        <div class="wf-icon">📊</div>
+        <div class="wf-name">Data Analysis</div>
+        <div class="wf-desc">Verify class distribution & sample images</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/preprocessing.html">
+        <div class="wf-num">2</div>
+        <div class="wf-icon">⚙️</div>
+        <div class="wf-name">Preprocessing</div>
+        <div class="wf-desc">Resize, normalize & clean your images</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/augmentation.html">
+        <div class="wf-num">3</div>
+        <div class="wf-icon">🔄</div>
+        <div class="wf-name">Augmentation</div>
+        <div class="wf-desc">Multiply data with transforms</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/model_building.html">
+        <div class="wf-num">4</div>
+        <div class="wf-icon">🏗️</div>
+        <div class="wf-name">Model Building</div>
+        <div class="wf-desc">Configure transfer learning architecture</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/training.html">
+        <div class="wf-num">5</div>
+        <div class="wf-icon">🚀</div>
+        <div class="wf-name">Training</div>
+        <div class="wf-desc">Train with EarlyStopping & checkpoints</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/evaluation.html">
+        <div class="wf-num">6</div>
+        <div class="wf-icon">📈</div>
+        <div class="wf-name">Evaluation</div>
+        <div class="wf-desc">Accuracy, confusion matrix, F1 score</div>
+        <div class="wf-arrow">→</div>
+      </a>
+      <a class="wf-card" href="/prediction.html">
+        <div class="wf-num">7</div>
+        <div class="wf-icon">🔮</div>
+        <div class="wf-name">Prediction</div>
+        <div class="wf-desc">Upload image → get class + confidence</div>
+        <div class="wf-arrow">→</div>
+      </a>
+    </div>
+  </div><button class="mob-menu-btn" id="__mobMenuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+
+</div>
+
+<script>
+async function init() {
+  try {
+    const res = await fetch('/api/auth/me', {credentials:'include'});
+    if (!res.ok) { window.location.href = '/'; return; }
+    const u = await res.json();
+    document.getElementById('welcomeName').textContent = u.full_name || u.username;
+    document.getElementById('userBadge').textContent = '@' + u.username;
+  } catch(e) { window.location.href = '/'; }
+
+  try {
+    const r = await fetch('/api/dashboard/stats', {credentials:'include'});
+    const d = await r.json();
+    document.getElementById('st-datasets').textContent = d.datasets;
+    document.getElementById('st-models').textContent = d.models;
+    document.getElementById('st-preds').textContent = d.predictions;
+    document.getElementById('st-acc').textContent = d.best_accuracy + '%';
+  } catch(e) {}
+}
+
+async function doLogout() {
+  await fetch('/api/auth/logout', {method:'POST', credentials:'include'});
+  window.location.href = '/';
+}
+
+init();
+</script>
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

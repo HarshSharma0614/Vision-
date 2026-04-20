@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register · LowData ML Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+body { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+.auth-wrap { width:100%; max-width:480px; position:relative; z-index:20; padding:1rem; }
+
+.auth-card {
+  background: linear-gradient(135deg, rgba(13,31,56,.97), rgba(6,13,24,.97));
+  border: 1px solid rgba(0,245,255,.2); border-radius:4px; padding:2.4rem;
+  position:relative; overflow:hidden; backdrop-filter:blur(20px);
+  animation: scaleIn .5s ease both;
+}
+@keyframes scaleIn { from{opacity:0;transform:scale(.96)} to{opacity:1;transform:scale(1)} }
+.auth-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
+}
+.cc { position:absolute; width:14px; height:14px; }
+.cc-tl { top:0; left:0; border-top:2px solid var(--cyan); border-left:2px solid var(--cyan); }
+.cc-tr { top:0; right:0; border-top:2px solid var(--cyan); border-right:2px solid var(--cyan); }
+.cc-bl { bottom:0; left:0; border-bottom:2px solid var(--violet); border-left:2px solid var(--violet); }
+.cc-br { bottom:0; right:0; border-bottom:2px solid var(--violet); border-right:2px solid var(--violet); }
+
+.auth-logo { font-family:var(--font-display); font-size:1.1rem; font-weight:900; color:var(--cyan); letter-spacing:.18em; text-align:center; text-shadow:0 0 20px rgba(0,245,255,.6); margin-bottom:.2rem; }
+.auth-logo span { color:var(--green); }
+.auth-tagline { font-family:var(--font-mono); font-size:.66rem; color:var(--muted); text-align:center; letter-spacing:.14em; margin-bottom:1.8rem; }
+
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media(max-width:480px){ .form-row{ grid-template-columns:1fr; } }
+
+.field { margin-bottom:1.1rem; position:relative; }
+.field label { font-family:var(--font-mono); font-size:.65rem; color:var(--muted); letter-spacing:.12em; margin-bottom:.35rem; display:block; text-transform:uppercase; }
+.field-inner { position:relative; }
+.field-icon { position:absolute; left:.85rem; top:50%; transform:translateY(-50%); color:var(--muted); width:15px; height:15px; transition:color .2s; pointer-events:none; }
+.field:focus-within .field-icon { color:var(--cyan); }
+.inp {
+  width:100%; background:rgba(0,0,0,.55);
+  border:1px solid rgba(0,245,255,.12); border-radius:2px;
+  color:var(--text); padding:.7rem 1rem .7rem 2.6rem;
+  font-family:var(--font-mono); font-size:.88rem;
+  transition:all .25s; appearance:none;
+}
+.inp:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 0 2px rgba(0,245,255,.1), 0 0 18px rgba(0,245,255,.06); background:rgba(0,245,255,.02); }
+.inp.error { border-color:var(--red); }
+.inp.ok { border-color:var(--green); }
+
+.pw-toggle { position:absolute; right:.8rem; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--muted); cursor:pointer; padding:.2rem; }
+.pw-toggle:hover { color:var(--cyan); }
+
+.strength-bar { height:3px; border-radius:2px; margin-top:.35rem; background:rgba(255,255,255,.06); overflow:hidden; }
+.strength-fill { height:100%; border-radius:2px; width:0%; transition:width .3s, background .3s; }
+
+.submit-btn {
+  width:100%; height:50px;
+  background:linear-gradient(135deg, #007799, var(--cyan));
+  border:none; border-radius:2px; cursor:pointer;
+  font-family:var(--font-display); font-size:.82rem; font-weight:900;
+  letter-spacing:.2em; color:#020408; text-transform:uppercase;
+  transition:all .25s; position:relative; overflow:hidden; margin-top:.5rem;
+}
+.submit-btn::after { content:''; position:absolute; inset:0; background:linear-gradient(135deg, rgba(255,255,255,.1), transparent); }
+.submit-btn:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(0,245,255,.25); }
+.submit-btn:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+
+.auth-switch { text-align:center; margin-top:1.4rem; font-family:var(--font-mono); font-size:.72rem; color:var(--muted); }
+.auth-switch a { color:var(--cyan); text-decoration:none; transition:color .2s; }
+.auth-switch a:hover { color:var(--text); }
+
+.error-msg { font-family:var(--font-mono); font-size:.72rem; color:var(--red); margin-top:.4rem; display:none; }
+.error-msg.show { display:block; }
+
+.alert { padding:.75rem 1rem; border-radius:2px; font-family:var(--font-mono); font-size:.78rem; margin-bottom:1rem; display:none; }
+.alert.show { display:block; }
+.alert.error { background:rgba(255,51,85,.12); border:1px solid rgba(255,51,85,.3); color:var(--red); }
+.alert.success { background:rgba(0,255,136,.08); border:1px solid rgba(0,255,136,.25); color:var(--green); }
+
+.progress-steps { display:flex; justify-content:center; gap:.8rem; margin-bottom:1.8rem; }
+.step-dot { width:8px; height:8px; border-radius:50%; background:rgba(0,245,255,.15); transition:all .3s; }
+.step-dot.active { background:var(--cyan); box-shadow:0 0 10px rgba(0,245,255,.5); }
+.step-dot.done { background:var(--green); }
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div>
+    <div class="cc cc-bl"></div><div class="cc cc-br"></div>
+
+    <div class="auth-logo">LOW<span>DATA</span> ML</div>
+    <div class="auth-tagline">CREATE YOUR ACCOUNT · NEURAL STUDIO</div>
+
+    <div class="progress-steps">
+      <div class="step-dot active" id="sd1"></div>
+      <div class="step-dot" id="sd2"></div>
+      <div class="step-dot" id="sd3"></div>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div id="field-full_name" class="field">
+      <label>Full Name</label>
+      <div class="field-inner">
+        <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <input class="inp" id="full_name" type="text" placeholder="Your full name" autocomplete="name">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label>Username <span style="color:var(--red)">*</span></label>
+        <div class="field-inner">
+          <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>
+          <input class="inp" id="username" type="text" placeholder="coolname" required autocomplete="username">
+        </div>
+        <div class="error-msg" id="err-username"></div>
+      </div>
+
+      <div class="field">
+        <label>Email <span style="color:var(--red)">*</span></label>
+        <div class="field-inner">
+          <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>
+          <input class="inp" id="email" type="email" placeholder="you@example.com" required autocomplete="email">
+        </div>
+        <div class="error-msg" id="err-email"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Password <span style="color:var(--red)">*</span></label>
+      <div class="field-inner">
+        <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <input class="inp" id="password" type="password" placeholder="Min. 6 characters" required autocomplete="new-password">
+        <button class="pw-toggle" type="button" onclick="togglePw('password', this)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+    </div>
+
+    <div class="field">
+      <label>Confirm Password <span style="color:var(--red)">*</span></label>
+      <div class="field-inner">
+        <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <input class="inp" id="confirm" type="password" placeholder="Repeat password" required autocomplete="new-password">
+        <button class="pw-toggle" type="button" onclick="togglePw('confirm', this)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="error-msg" id="err-confirm"></div>
+    </div>
+
+    <button class="submit-btn" id="submitBtn" onclick="doRegister()">
+      CREATE ACCOUNT
+    </button>
+
+    <div class="auth-switch">
+      Already have an account? <a href="/signin">Sign In</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function togglePw(id, btn) {
+  const inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+document.getElementById('password').addEventListener('input', function() {
+  const v = this.value;
+  const fill = document.getElementById('strengthFill');
+  let score = 0;
+  if (v.length >= 6) score++;
+  if (v.length >= 10) score++;
+  if (/[A-Z]/.test(v)) score++;
+  if (/[0-9]/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+  const colors = ['var(--red)','var(--orange)','var(--gold)','var(--green)','var(--cyan)'];
+  fill.style.width = (score * 20) + '%';
+  fill.style.background = colors[score-1] || 'var(--red)';
+  document.getElementById('sd2').className = 'step-dot' + (score >= 2 ? ' active' : '');
+  document.getElementById('sd3').className = 'step-dot' + (score >= 4 ? ' active' : '');
+});
+
+document.getElementById('confirm').addEventListener('input', function() {
+  const pw = document.getElementById('password').value;
+  const err = document.getElementById('err-confirm');
+  if (this.value && this.value !== pw) {
+    this.classList.add('error'); err.textContent = 'Passwords do not match'; err.classList.add('show');
+  } else {
+    this.classList.remove('error'); err.classList.remove('show');
+    if (this.value) this.classList.add('ok');
+  }
+});
+
+function showAlert(msg, type) {
+  const box = document.getElementById('alertBox');
+  box.textContent = msg; box.className = 'alert show ' + type;
+}
+
+async function doRegister() {
+  const btn = document.getElementById('submitBtn');
+  const username  = document.getElementById('username').value.trim();
+  const email     = document.getElementById('email').value.trim();
+  const password  = document.getElementById('password').value;
+  const confirm   = document.getElementById('confirm').value;
+  const full_name = document.getElementById('full_name').value.trim();
+
+  // Client-side validation
+  if (!username || !email || !password) { showAlert('Please fill in all required fields.', 'error'); return; }
+  if (password !== confirm) { showAlert('Passwords do not match.', 'error'); return; }
+  if (password.length < 6) { showAlert('Password must be at least 6 characters.', 'error'); return; }
+
+  btn.disabled = true; btn.textContent = 'CREATING...';
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST', credentials: 'include',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({username, email, password, full_name})
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAlert('Account created! Redirecting...', 'success');
+      btn.textContent = 'SUCCESS ✓';
+      setTimeout(() => window.location.href = '/signin', 1200);
+    } else {
+      showAlert(data.error || 'Registration failed.', 'error');
+      btn.disabled = false; btn.textContent = 'CREATE ACCOUNT';
+    }
+  } catch(e) {
+    showAlert('Network error. Please try again.', 'error');
+    btn.disabled = false; btn.textContent = 'CREATE ACCOUNT';
+  }
+}
+
+// Enter key
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doRegister(); });
+</script>
+<a href="/" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

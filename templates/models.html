@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Models · LowData ML Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+.page-wrap{max-width:1100px;margin:0 auto;padding:6rem 1.5rem 3rem;position:relative;z-index:10;}
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.9rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.4rem;flex:1;overflow-x:auto;}
+.nav-link{font-family:var(--font-mono);font-size:.68rem;color:var(--muted);text-decoration:none;padding:.3rem .7rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.nav-link:hover,.nav-link.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.logout-btn{background:rgba(255,51,85,.08);border:1px solid rgba(255,51,85,.2);color:var(--red);font-family:var(--font-mono);font-size:.7rem;padding:.3rem .8rem;border-radius:2px;cursor:pointer;white-space:nowrap;}
+.page-title{font-family:var(--font-display);font-size:1.5rem;font-weight:900;color:var(--text);margin-bottom:.3rem;}
+.page-sub{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);margin-bottom:2rem;}
+
+.models-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem;}
+.model-card{background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9));border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;position:relative;overflow:hidden;transition:all .25s;}
+.model-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.model-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--violet),transparent);}
+.model-icon{font-size:2rem;margin-bottom:.8rem;}
+.model-name{font-family:var(--font-display);font-size:1rem;font-weight:700;color:var(--text);margin-bottom:.3rem;}
+.model-type{font-family:var(--font-mono);font-size:.68rem;color:var(--violet);margin-bottom:.6rem;}
+.model-meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1rem;}
+.model-meta-item{background:rgba(0,0,0,.3);border-radius:4px;padding:.5rem .7rem;}
+.mmi-label{font-family:var(--font-mono);font-size:.6rem;color:var(--muted);letter-spacing:.08em;margin-bottom:.2rem;}
+.mmi-val{font-family:var(--font-display);font-size:.9rem;font-weight:700;}
+.acc-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.06);margin-top:.4rem;overflow:hidden;}
+.acc-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--green),var(--cyan));transition:width .8s ease;}
+.model-actions{display:flex;gap:.5rem;}
+.btn-sm{border:none;border-radius:2px;cursor:pointer;font-family:var(--font-mono);font-size:.65rem;padding:.35rem .8rem;transition:all .2s;letter-spacing:.06em;}
+.btn-predict{background:rgba(0,245,255,.08);border:1px solid rgba(0,245,255,.2);color:var(--cyan);}
+.btn-predict:hover{background:rgba(0,245,255,.15);}
+.btn-del{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:rgba(255,51,85,.7);}
+.btn-del:hover{background:rgba(255,51,85,.12);color:var(--red);}
+
+.empty-state{text-align:center;padding:4rem 1rem;}
+.empty-state .es-icon{font-size:4rem;opacity:.3;margin-bottom:1rem;}
+.empty-state p{font-family:var(--font-mono);font-size:.78rem;color:var(--muted);margin-bottom:1rem;}
+.cta-btn{display:inline-block;background:linear-gradient(135deg,#007799,var(--cyan));color:#020408;font-family:var(--font-display);font-size:.75rem;font-weight:700;letter-spacing:.12em;padding:.65rem 1.4rem;border-radius:2px;text-decoration:none;transition:all .25s;}
+.cta-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,245,255,.25);}
+
+.filter-bar{display:flex;gap:.5rem;margin-bottom:1.5rem;flex-wrap:wrap;}
+.filter-inp{background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:2px;color:var(--text);padding:.5rem 1rem;font-family:var(--font-mono);font-size:.78rem;min-width:200px;}
+.filter-inp:focus{outline:none;border-color:var(--cyan);}
+
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;}
+.section-title{font-family:var(--font-display);font-size:1rem;font-weight:700;color:var(--text);}
+.count-badge{font-family:var(--font-mono);font-size:.65rem;background:rgba(191,95,255,.1);border:1px solid rgba(191,95,255,.2);color:var(--violet);padding:.15rem .6rem;border-radius:2px;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <div class="topbar-logo"><a href="/dashboard" style="color:inherit;text-decoration:none;">⚡ Low<span>Data</span> ML</a></div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-nav"><a class="nav-link" href="/dashboard" style="color:var(--green);">🏠 Home</a>
+    <a class="nav-link" href="/datasets.html">📦 Datasets</a>
+    <a class="nav-link" href="/data_analysis.html">📊 Analysis</a>
+    <a class="nav-link" href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="nav-link" href="/augmentation.html">🔄 Augment</a>
+    <a class="nav-link" href="/model_building.html">🏗️ Build</a>
+    <a class="nav-link" href="/training.html">🚀 Train</a>
+    <a class="nav-link" href="/evaluation.html">📈 Evaluate</a>
+    <a class="nav-link" href="/prediction.html">🔮 Predict</a>
+    <a class="nav-link active" href="/models.html">🤖 Models</a>
+    <a class="nav-link" href="/history.html">📜 History</a>
+  </div>
+  <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+</div>
+
+<div class="page-wrap">
+  <div class="page-title">🤖 My Models</div>
+  <div class="page-sub">All trained models stored privately for your account · Each linked to its training dataset</div>
+
+  <div class="filter-bar">
+    <input class="filter-inp" type="text" id="filterInp" placeholder="Filter by name or dataset..." oninput="filterModels()">
+  </div>
+
+  <div class="section-hdr">
+    <div class="section-title">Trained Models</div>
+    <div class="count-badge" id="countBadge">0 models</div>
+  </div>
+
+  <div class="models-grid" id="modelsGrid"></div>
+</div>
+
+<script>
+let allModels = [];
+
+async function loadModels() {
+  try {
+    const res = await fetch('/api/models/list', {credentials:'include'});
+    const data = await res.json();
+    allModels = data.models || [];
+    renderModels(allModels);
+  } catch(e) {}
+}
+
+function filterModels() {
+  const q = document.getElementById('filterInp').value.toLowerCase();
+  renderModels(allModels.filter(m => m.name.toLowerCase().includes(q) || (m.dataset_name||'').toLowerCase().includes(q)));
+}
+
+function renderModels(models) {
+  document.getElementById('countBadge').textContent = models.length + ' model' + (models.length !== 1 ? 's' : '');
+  const el = document.getElementById('modelsGrid');
+  if (!models.length) {
+    el.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="es-icon">🤖</div>
+      <p>No models trained yet.<br>Complete the ML pipeline to train your first model!</p>
+      <a class="cta-btn" href="/training.html">GO TO TRAINING →</a>
+    </div>`;
+    return;
+  }
+  el.innerHTML = models.map(m => {
+    const acc = parseFloat(m.accuracy) || 0;
+    const accPct = acc <= 1 ? (acc * 100).toFixed(1) : parseFloat(acc).toFixed(1);
+    const accFill = acc <= 1 ? (acc * 100) : acc;
+    const date = new Date(m.trained_at).toLocaleDateString();
+    return `<div class="model-card">
+      <div class="model-icon">🤖</div>
+      <div class="model-name">${m.name}</div>
+      <div class="model-type">${m.model_type}</div>
+      <div class="model-meta-grid">
+        <div class="model-meta-item">
+          <div class="mmi-label">ACCURACY</div>
+          <div class="mmi-val" style="color:var(--green)">${accPct}%</div>
+          <div class="acc-bar"><div class="acc-fill" style="width:${accFill}%"></div></div>
+        </div>
+        <div class="model-meta-item">
+          <div class="mmi-label">DATASET</div>
+          <div class="mmi-val" style="color:var(--cyan);font-size:.78rem">${m.dataset_name}</div>
+        </div>
+        <div class="model-meta-item">
+          <div class="mmi-label">EPOCHS</div>
+          <div class="mmi-val" style="color:var(--text)">${m.epochs}</div>
+        </div>
+        <div class="model-meta-item">
+          <div class="mmi-label">TRAINED</div>
+          <div class="mmi-val" style="color:var(--text);font-size:.72rem">${date}</div>
+        </div>
+      </div>
+      <div class="model-actions">
+        <button class="btn-sm btn-predict" onclick="location.href='/prediction.html?model=${m.model_id}'">🔮 USE IN PREDICTION</button>
+        <button class="btn-sm btn-del" onclick="deleteModel('${m.model_id}','${m.name}')">DELETE</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function deleteModel(id, name) {
+  if (!confirm(`Delete model "${name}"? This cannot be undone.`)) return;
+  await fetch('/api/models/delete/' + id, {method:'DELETE', credentials:'include'});
+  loadModels();
+}
+
+async function doLogout() {
+  await fetch('/api/auth/logout', {method:'POST', credentials:'include'});
+  window.location.href = '/';
+}
+
+fetch('/api/auth/me', {credentials:'include'}).then(r => { if (!r.ok) window.location.href = '/'; });
+loadModels();
+</script>
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

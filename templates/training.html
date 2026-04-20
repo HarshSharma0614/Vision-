@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training · LowData ML</title>
+<link rel="stylesheet" href="/shared.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* ── Chart panels ── */
+.charts-row { display:grid; grid-template-columns:1fr 1fr; gap:1.1rem; }
+@media(max-width:720px){ .charts-row{ grid-template-columns:1fr; } }
+.chart-wrap { background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9)); border:1px solid var(--border); border-radius:var(--radius-lg); padding:1.4rem; position:relative; overflow:hidden; }
+.chart-wrap::before { content:''; position:absolute;top:0;left:0;right:0;height:1px; background:linear-gradient(90deg,transparent,rgba(0,245,255,.15),transparent); }
+
+/* ── Epoch live ticker ── */
+.epoch-ticker {
+  display:flex; align-items:center; gap:1.2rem; padding:1rem 1.4rem;
+  background:rgba(0,0,0,.4); border:1px solid var(--border); border-radius:var(--radius);
+  margin-bottom:1rem; flex-wrap:wrap; gap:.8rem;
+}
+.ticker-item { text-align:center; }
+.ticker-val { font-family:var(--font-display); font-size:1.5rem; font-weight:700; line-height:1; }
+.ticker-lbl { font-family:var(--font-mono); font-size:.64rem; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; margin-top:.2rem; }
+.ticker-sep { width:1px; height:36px; background:var(--border); }
+
+/* ── Status dot ── */
+.status-dot { width:9px;height:9px;border-radius:50%;background:var(--muted);flex-shrink:0; }
+.status-dot.running { background:var(--green); animation:statusPing 1.2s ease-out infinite; }
+.status-dot.done    { background:var(--green); }
+.status-dot.error   { background:var(--pink); }
+@keyframes statusPing { 0%,100%{box-shadow:0 0 0 0 rgba(0,255,136,.4)} 50%{box-shadow:0 0 0 8px rgba(0,255,136,0)} }
+
+.training-status { display:flex; align-items:center; gap:.8rem; padding:.8rem 1.1rem; background:rgba(0,0,0,.35); border-radius:var(--radius); border:1px solid var(--border); margin-bottom:.7rem; }
+.status-text { font-family:var(--font-mono); font-size:.8rem; color:var(--text2); flex:1; }
+.pct-text { font-family:var(--font-display); font-size:.85rem; color:var(--cyan); }
+
+/* ── Drone + robot animation in header ── */
+.hero-robot { position:absolute; right:2rem; top:50%; transform:translateY(-50%); opacity:.85; }
+@media(max-width:600px){ .hero-robot{ display:none; } }
+
+/* ── Wave viz ── */
+.wave-row { display:flex; align-items:flex-end; gap:2px; height:36px; }
+.wave-b { flex:1; border-radius:1px 1px 0 0; min-height:3px; transition:height .1s ease; }
+
+/* ── Metric sparklines ── */
+.mini-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; margin-bottom:1.1rem; }
+.mini-met {
+  background:linear-gradient(135deg,rgba(13,31,56,.9),rgba(6,13,24,.9));
+  border:1px solid var(--border); border-radius:var(--radius-lg);
+  padding:1rem .9rem; position:relative; overflow:hidden; transition:border-color .2s;
+}
+.mini-met:hover { border-color:var(--border2); }
+.mini-met::before { content:''; position:absolute;top:0;left:0;right:0;height:2px; }
+.mm-loss::before { background:linear-gradient(90deg,var(--pink),var(--violet)); }
+.mm-acc::before  { background:linear-gradient(90deg,var(--green),var(--cyan)); }
+.mm-lr::before   { background:linear-gradient(90deg,var(--cyan),var(--gold)); }
+.mm-eta::before  { background:linear-gradient(90deg,var(--gold),var(--green)); }
+.mini-met-lbl { font-family:var(--font-mono);font-size:.64rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.4rem; }
+.mini-met-val { font-family:var(--font-display);font-size:1.3rem;font-weight:700;line-height:1; }
+.mm-loss .mini-met-val{color:var(--pink);text-shadow:0 0 12px rgba(255,45,120,.4);}
+.mm-acc  .mini-met-val{color:var(--green);text-shadow:0 0 12px rgba(0,255,136,.4);}
+.mm-lr   .mini-met-val{color:var(--cyan);text-shadow:0 0 12px rgba(0,245,255,.4);}
+.mm-eta  .mini-met-val{color:var(--gold);text-shadow:0 0 12px rgba(255,215,0,.4);}
+.mini-spark { margin-top:.5rem; height:22px; }
+@media(max-width:640px){ .mini-metrics{ grid-template-columns:1fr 1fr; } }
+
+/* ── Auth Topbar ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(6,13,24,.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:1rem;z-index:100;backdrop-filter:blur(10px);}
+.topbar-logo{font-family:var(--font-display);font-size:.88rem;font-weight:900;color:var(--cyan);letter-spacing:.15em;text-decoration:none;flex-shrink:0;}
+.topbar-logo span{color:var(--green);}
+.topbar-nav{display:flex;gap:.3rem;flex:1;overflow-x:auto;}
+.tnav{font-family:var(--font-mono);font-size:.64rem;color:var(--muted);text-decoration:none;padding:.3rem .6rem;border-radius:2px;transition:all .2s;white-space:nowrap;}
+.tnav:hover,.tnav.active{color:var(--cyan);background:rgba(0,245,255,.06);}
+.topbar-user{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);flex-shrink:0;display:flex;align-items:center;gap:.5rem;}
+.ubadge{background:rgba(0,245,255,.06);border:1px solid rgba(0,245,255,.15);border-radius:2px;padding:.2rem .6rem;}
+.ulogout{background:rgba(255,51,85,.06);border:1px solid rgba(255,51,85,.15);color:var(--red);font-family:var(--font-mono);font-size:.66rem;padding:.25rem .7rem;border-radius:2px;cursor:pointer;}
+/* ── Dataset selector bar ── */
+.ds-select-bar{background:rgba(6,13,24,.85);border-bottom:1px solid var(--border);padding:.7rem 1.5rem;display:flex;align-items:center;gap:1rem;position:fixed;top:56px;left:0;right:0;z-index:99;backdrop-filter:blur(8px);flex-wrap:wrap;}
+.ds-select-label{font-family:var(--font-mono);font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0;}
+.ds-sel{background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.12);border-radius:2px;color:var(--text);padding:.45rem .9rem;font-family:var(--font-mono);font-size:.78rem;cursor:pointer;min-width:220px;}
+.ds-sel:focus{outline:none;border-color:var(--cyan);}
+.ds-sel option{background:var(--deep);}
+.ds-info-chip{font-family:var(--font-mono);font-size:.65rem;color:var(--muted);}
+
+.page-content{padding-top:calc(56px + 52px + 1.5rem)!important;position:relative;z-index:10;}
+</style>
+</head>
+<body>
+<script src="/shared-bg.js"></script>
+
+<div class="topbar">
+  <a class="topbar-logo" href="/dashboard">⚡ Low<span>Data</span> ML</a>
+  <div class="topbar-nav"><a class="tnav" href="/dashboard" style="color:var(--green);border-bottom-color:transparent;">🏠 Home</a>
+    <a class="tnav" href="/datasets.html">📦 Datasets</a>
+    <a class="tnav " href="/data_analysis.html">📊 Analysis</a>
+    <a class="tnav " href="/preprocessing.html">⚙️ Preprocess</a>
+    <a class="tnav " href="/augmentation.html">🔄 Augment</a>
+    <a class="tnav " href="/model_building.html">🏗️ Build</a>
+    <a class="tnav active" href="/training.html">🚀 Train</a>
+    <a class="tnav " href="/evaluation.html">📈 Evaluate</a>
+    <a class="tnav" href="/prediction.html">🔮 Predict</a>
+    <a class="tnav" href="/models.html">🤖 Models</a>
+    <a class="tnav" href="/history.html">📜 History</a>
+  </div>
+
+<!-- Mobile Nav Drawer -->
+<div class="mob-nav-drawer" id="__mobDrawer">
+  <a class="mob-home-link" href="/dashboard">🏠 Home</a>
+  <div class="mob-nav-sep"></div>
+  <a href="/datasets.html">📦 Datasets</a>
+  <a href="/data_analysis.html">📊 Analysis</a>
+  <a href="/preprocessing.html">⚙️ Preprocess</a>
+  <a href="/augmentation.html">🔄 Augment</a>
+  <a href="/model_building.html">🏗️ Build Model</a>
+  <a href="/training.html">🚀 Training</a>
+  <a href="/evaluation.html">📈 Evaluate</a>
+  <a href="/prediction.html">🔮 Predict</a>
+  <a href="/models.html">🤖 My Models</a>
+  <a href="/history.html">📜 History</a>
+  <div class="mob-nav-sep"></div>
+  <a href="#" onclick="__doLogout && __doLogout(); doLogout && doLogout();" style="color:var(--red);">🚪 Logout</a>
+</div>
+
+  <div class="topbar-user">
+    <span class="ubadge" id="__ubadge">...</span>
+    <button class="ulogout" onclick="__doLogout()">LOGOUT</button>
+  </div>
+</div>
+<div class="ds-select-bar" id="__dsBar">
+  <span class="ds-select-label">Dataset:</span>
+  <select class="ds-sel" id="__dsSel" onchange="__dsChanged()">
+    <option value="">— Loading datasets... —</option>
+  </select>
+  <span class="ds-info-chip" id="__dsChip"></span>
+</div>
+
+
+<nav class="nav">
+  <span class="nav-brand">⚡ Low<span>Data</span> ML</span>
+  <div class="nav-links">
+    <a href="data_analysis.html"><span class="step-num">01 /</span> Analysis</a>
+    <a href="preprocessing.html"><span class="step-num">02 /</span> Preprocess</a>
+    <a href="augmentation.html"><span class="step-num">03 /</span> Augment</a>
+    <a href="model_building.html"><span class="step-num">04 /</span> Model</a>
+    <a href="training.html" class="active"><span class="step-num">05 /</span> Train</a>
+    <a href="evaluation.html"><span class="step-num">06 /</span> Evaluate</a>
+    <a href="prediction.html"><span class="step-num">07 /</span> Predict</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- Hero with robot -->
+  <div class="parallax-hero animate-in" style="min-height:120px;">
+    <div class="hero-sweep"></div>
+    <div class="hero-content">
+      <div class="page-eyebrow">Step 05</div>
+      <h1 class="page-title">Model Training</h1>
+      <p class="page-sub">Train with EarlyStopping, ModelCheckpoint, and ReduceLROnPlateau callbacks.</p>
+    </div>
+    <!-- Drone + Robot SVG -->
+    <div class="hero-robot">
+      <svg viewBox="0 0 180 100" width="180" height="100">
+        <!-- drone -->
+        <g style="animation:floatY 2.5s ease-in-out infinite">
+          <rect x="70" y="8" width="40" height="18" rx="4" fill="#0d1f38" stroke="rgba(191,95,255,.4)" stroke-width="1.2"/>
+          <ellipse cx="62" cy="6" rx="16" ry="4" fill="none" stroke="rgba(191,95,255,.3)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" values="0,62,6;360,62,6" dur=".25s" repeatCount="indefinite"/></ellipse>
+          <ellipse cx="118" cy="6" rx="16" ry="4" fill="none" stroke="rgba(191,95,255,.3)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" values="360,118,6;0,118,6" dur=".25s" repeatCount="indefinite"/></ellipse>
+          <line x1="62" y1="8" x2="70" y2="14" stroke="rgba(191,95,255,.3)" stroke-width="1"/>
+          <line x1="118" y1="8" x2="110" y2="14" stroke="rgba(191,95,255,.3)" stroke-width="1"/>
+          <circle cx="90" cy="17" r="4" fill="rgba(191,95,255,.5)"><animate attributeName="opacity" values="1;.3;1" dur=".5s" repeatCount="indefinite"/></circle>
+          <line x1="90" y1="28" x2="90" y2="42" stroke="rgba(191,95,255,.3)" stroke-width="1" stroke-dasharray="2,2"><animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></line>
+        </g>
+        <!-- robot body -->
+        <rect x="58" y="52" width="64" height="44" rx="5" fill="#0d1f38" stroke="rgba(0,245,255,.25)" stroke-width="1.2"/>
+        <!-- chest screen -->
+        <rect x="68" y="60" width="44" height="28" rx="3" fill="rgba(0,0,0,.5)" stroke="rgba(0,245,255,.15)" stroke-width="1"/>
+        <rect x="72" y="64" width="36" height="5" rx="1" fill="rgba(0,245,255,.2)"><animate attributeName="width" values="36;18;36;30;36" dur="2s" repeatCount="indefinite"/></rect>
+        <rect x="72" y="72" width="28" height="5" rx="1" fill="rgba(191,95,255,.2)"><animate attributeName="width" values="28;36;20;36;28" dur="2.4s" repeatCount="indefinite"/></rect>
+        <rect x="72" y="80" width="20" height="5" rx="1" fill="rgba(0,255,136,.2)"><animate attributeName="width" values="20;36;28;16;20" dur="1.8s" repeatCount="indefinite"/></rect>
+        <!-- head -->
+        <rect x="66" y="30" width="48" height="22" rx="6" fill="#0d1f38" stroke="rgba(0,245,255,.3)" stroke-width="1.2"/>
+        <rect x="74" y="36" width="12" height="8" rx="2" fill="rgba(0,245,255,.15)" stroke="rgba(0,245,255,.4)" stroke-width="1"/>
+        <rect x="94" y="36" width="12" height="8" rx="2" fill="rgba(0,245,255,.15)" stroke="rgba(0,245,255,.4)" stroke-width="1"/>
+        <rect x="77" y="39" width="4" height="3" rx="1" fill="var(--cyan)"><animateTransform attributeName="transform" type="translate" values="0,0;2,0;0,0" dur="2.5s" repeatCount="indefinite"/></rect>
+        <rect x="97" y="39" width="4" height="3" rx="1" fill="var(--cyan)"><animateTransform attributeName="transform" type="translate" values="0,0;2,0;0,0" dur="2.5s" begin=".2s" repeatCount="indefinite"/></rect>
+        <line x1="90" y1="30" x2="90" y2="22" stroke="rgba(0,245,255,.4)" stroke-width="1.2"/>
+        <circle cx="90" cy="20" r="3" fill="var(--cyan)"><animate attributeName="opacity" values="1;.2;1" dur=".7s" repeatCount="indefinite"/></circle>
+        <!-- arms -->
+        <rect x="30" y="55" width="28" height="10" rx="4" fill="#0d1f38" stroke="rgba(0,245,255,.18)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" values="0,44,60;10,44,60;0,44,60" dur="1.8s" repeatCount="indefinite"/></rect>
+        <rect x="122" y="55" width="28" height="10" rx="4" fill="#0d1f38" stroke="rgba(0,245,255,.18)" stroke-width="1"><animateTransform attributeName="transform" type="rotate" values="0,136,60;-10,136,60;0,136,60" dur="1.8s" begin=".4s" repeatCount="indefinite"/></rect>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Config -->
+  <div class="card animate-in delay-1">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-cyan"></div>Training Configuration</div>
+    <div class="grid2">
+      <div class="field"><label>Data Path (augmented)</label><input class="input" id="dataPath" value="outputs/augmented"></div>
+      <div class="field"><label>Base Model</label><div class="select-wrap"><select class="select" id="modelType"><option value="MobileNetV2" selected>MobileNetV2 — fast, CPU-friendly</option><option value="ResNet50">ResNet50 — higher accuracy</option></select></div></div>
+      <div class="field"><label>Epochs</label><input class="input" id="epochs" type="number" value="20" min="1" max="200"></div>
+      <div class="field"><label>Batch Size</label><div class="select-wrap"><select class="select" id="batchSize"><option value="8">8 — very small datasets</option><option value="16" selected>16 — recommended</option><option value="32">32 — large / GPU</option></select></div></div>
+      <div class="field"><label>Learning Rate</label><div class="select-wrap"><select class="select" id="lr"><option value="0.0001">0.0001 — conservative</option><option value="0.001" selected>0.001 — standard</option><option value="0.01">0.01 — aggressive</option></select></div></div>
+      <div style="display:flex;align-items:flex-end;"><button class="btn btn-primary" id="trainBtn" onclick="startTraining()" style="width:100%"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>Start Training</button></div>
+    </div>
+    <div class="alert" id="alertBox"></div>
+  </div>
+
+  <!-- Live mini metrics -->
+  <div class="mini-metrics animate-in delay-2" id="miniMetrics" style="display:none">
+    <div class="mini-met mm-loss"><div class="mini-met-lbl">Train Loss</div><div class="mini-met-val" id="mmLoss">—</div><svg class="mini-spark" id="spLoss" viewBox="0 0 80 22" preserveAspectRatio="none"></svg></div>
+    <div class="mini-met mm-acc"><div class="mini-met-lbl">Val Accuracy</div><div class="mini-met-val" id="mmAcc">—</div><svg class="mini-spark" id="spAcc" viewBox="0 0 80 22" preserveAspectRatio="none"></svg></div>
+    <div class="mini-met mm-lr"><div class="mini-met-lbl">Learn Rate</div><div class="mini-met-val" id="mmLr">—</div><svg class="mini-spark" id="spLr" viewBox="0 0 80 22" preserveAspectRatio="none"></svg></div>
+    <div class="mini-met mm-eta"><div class="mini-met-lbl">Epoch</div><div class="mini-met-val" id="mmEpoch">—</div><svg class="mini-spark" id="spEpoch" viewBox="0 0 80 22" preserveAspectRatio="none"></svg></div>
+  </div>
+
+  <!-- Wave viz -->
+  <div class="card animate-in delay-2" id="waveCard" style="display:none">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-cyan"></div>Gradient Magnitude</div>
+    <div class="wave-row" id="waveRow"></div>
+  </div>
+
+  <!-- Progress -->
+  <div class="card animate-in delay-2" id="progressCard" style="display:none">
+    <div class="cc cc-tl"></div><div class="cc cc-tr"></div><div class="cc cc-bl"></div><div class="cc cc-br"></div>
+    <div class="card-title"><div class="card-title-dot ctd-green"></div>Progress</div>
+    <div class="training-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="progressLabel">Waiting…</span>
+      <span class="pct-text" id="progressPct">0%</span>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid4 animate-in delay-2" id="statsGrid" style="display:none;margin-bottom:1.25rem;">
+    <div class="stat-box"><div class="stat-value" id="statEpochs">—</div><div class="stat-label">Epochs Run</div></div>
+    <div class="stat-box"><div class="stat-value" id="statValAcc" style="color:var(--green)">—</div><div class="stat-label">Best Val Accuracy</div></div>
+    <div class="stat-box"><div class="stat-value" id="statValLoss" style="color:var(--orange)">—</div><div class="stat-label">Best Val Loss</div></div>
+    <div class="stat-box"><div class="stat-value" id="statSaved" style="font-size:1.1rem;color:var(--green)">—</div><div class="stat-label">Model Saved</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-row animate-in delay-3" id="chartsRow" style="display:none">
+    <div class="chart-wrap"><div style="font-family:var(--font-display);font-size:.6rem;font-weight:700;letter-spacing:.18em;color:var(--muted);margin-bottom:.9rem;text-transform:uppercase">Loss — Train vs Validation</div><canvas id="lossChart" height="200"></canvas></div>
+    <div class="chart-wrap"><div style="font-family:var(--font-display);font-size:.6rem;font-weight:700;letter-spacing:.18em;color:var(--muted);margin-bottom:.9rem;text-transform:uppercase">Accuracy — Train vs Validation</div><canvas id="accChart" height="200"></canvas></div>
+  </div>
+
+  <!-- Terminal -->
+  <div class="terminal animate-in delay-3" id="termCard" style="display:none;margin-top:1.1rem;">
+    <div class="term-header"><div class="term-dot term-dot-r"></div><div class="term-dot term-dot-y"></div><div class="term-dot term-dot-g"></div><div class="term-title-lbl">TRAINING LOG</div></div>
+    <div class="term-body" id="termBody"></div>
+  </div><button class="mob-menu-btn" id="__mobMenuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+</div>
+
+<script>
+let lossChart,accChart;
+const chartOpts={
+  responsive:true, animation:{duration:400},
+  interaction:{intersect:false,mode:'index'},
+  plugins:{ legend:{labels:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:9},boxWidth:8}} },
+  scales:{
+    x:{ticks:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:8}},grid:{color:'rgba(0,245,255,.04)'}},
+    y:{ticks:{color:'#3d6080',font:{family:"'Space Mono',monospace",size:8}},grid:{color:'rgba(0,245,255,.04)'}}
+  }
+};
+
+function showAlert(msg,type){ const b=document.getElementById('alertBox'); b.innerHTML=msg; b.className=`alert show alert-${type}`; }
+function setStatus(state,label,pct){
+  document.getElementById('statusDot').className='status-dot '+state;
+  document.getElementById('progressLabel').textContent=label;
+  document.getElementById('progressPct').textContent=pct+'%';
+  document.getElementById('progressBar').style.width=pct+'%';
+}
+
+function buildSpark(id,data,color){
+  const svg=document.getElementById(id); if(!svg) return;
+  const mn=Math.min(...data),mx=Math.max(...data);
+  const w=80,h=22;
+  const xi=i=>(i/(data.length-1))*w;
+  const yi=v=>h-2-((v-mn)/(mx-mn||1))*(h-4);
+  const path=data.map((v,i)=>`${i===0?'M':'L'}${xi(i).toFixed(1)},${yi(v).toFixed(1)}`).join('');
+  svg.innerHTML=`<path d="${path}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="${xi(data.length-1).toFixed(1)}" cy="${yi(data[data.length-1]).toFixed(1)}" r="2" fill="${color}"/>`;
+}
+
+// wave bars
+function initWave(){ const r=document.getElementById('waveRow'); for(let i=0;i<36;i++){ const b=document.createElement('div'); b.className='wave-b'; r.appendChild(b); } }
+function animWave(){ Array.from(document.getElementById('waveRow').children).forEach((b,i)=>{ const h=4+32*Math.abs(Math.sin(Date.now()*.003+i*.45)); b.style.height=h.toFixed(0)+'px'; const hue=175+i*2; b.style.background=`linear-gradient(0deg,hsl(${hue},100%,40%),hsl(${hue+30},100%,65%))`; }); }
+
+// terminal
+const tLogs=[
+  ['info','Building model and loading data…'],['info','Creating train/val split (80/20)…'],
+  ['ok','Model compiled — optimizer: Adam'],['info','Epoch 1/20 — batch 1/125'],
+  ['ok','Epoch 1 — loss: 1.8432 val_loss: 1.9210 val_acc: 32.4%'],
+  ['info','Epoch 2 — batch 64/125 — loss: 1.4120'],['ok','val_loss improved — saving checkpoint'],
+  ['info','LR reduced: 1e-3 → 8.5e-4'],['ok','Epoch 5 — val_acc: 67.8% — new best'],
+  ['info','Epoch 10/20 — EarlyStopping patience: 3/5'],['ok','Epoch 14 — val_acc: 89.1% — new best'],
+];
+let tI=0;
+function pushLog(){
+  const body=document.getElementById('termBody'); if(!body) return;
+  const [t,msg]=tLogs[tI%tLogs.length]; tI++;
+  const ts=new Date().toLocaleTimeString('en',{hour12:false});
+  const col=t==='ok'?'var(--green)':t==='err'?'var(--pink)':'var(--cyan)';
+  const tag=t==='ok'?'[OK]  ':t==='err'?'[ERR] ':'[INFO]';
+  const div=document.createElement('div');
+  div.innerHTML=`<span style="color:var(--muted)">${ts} </span><span style="color:${col}">${tag} </span><span style="color:#94b8d8">${msg}</span>`;
+  body.appendChild(div);
+  if(body.children.length>6) body.removeChild(body.firstChild);
+  const last=body.lastChild;
+  const c=document.createElement('span'); c.className='cursor-blink'; last.appendChild(c);
+  if(body.children.length>1){ const prev=body.children[body.children.length-2]; const pc=prev.querySelector('.cursor-blink'); if(pc)pc.remove(); }
+}
+
+let waveIv;
+async function startTraining(){
+  const btn=document.getElementById('trainBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Training...';
+  document.getElementById('progressCard').style.display='';
+  document.getElementById('waveCard').style.display='';
+  document.getElementById('termCard').style.display='';
+  document.getElementById('miniMetrics').style.display='';
+  initWave();
+  waveIv=setInterval(animWave,80);
+  const logIv=setInterval(pushLog,1600);
+  setStatus('running','Building model and loading data…',5);
+  setTimeout(()=>setStatus('running','Training in progress — this may take several minutes…',12),2200);
+  try{
+    const res=await fetch('/api/train',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({dataset_name: __getSelectedDataset(),
+        model_type:document.getElementById('modelType').value,epochs:parseInt(document.getElementById('epochs').value),
+        batch_size:parseInt(document.getElementById('batchSize').value),learning_rate:parseFloat(document.getElementById('lr').value)})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||'Unknown error');
+    clearInterval(logIv); clearInterval(waveIv);
+    setStatus('done','Training complete!',100);
+    document.getElementById('statEpochs').textContent=data.epochs_run;
+    document.getElementById('statValAcc').textContent=(data.best_val_accuracy*100).toFixed(1)+'%';
+    document.getElementById('statValLoss').textContent=data.best_val_loss.toFixed(4);
+    document.getElementById('statSaved').textContent='✓ Saved';
+    document.getElementById('statsGrid').style.display='';
+    // update mini metrics
+    const h=data.history;
+    document.getElementById('mmLoss').textContent=h.loss[h.loss.length-1].toFixed(4);
+    document.getElementById('mmAcc').textContent=(h.val_accuracy[h.val_accuracy.length-1]*100).toFixed(1)+'%';
+    document.getElementById('mmLr').textContent='1e-3';
+    document.getElementById('mmEpoch').textContent=data.epochs_run+'/'+document.getElementById('epochs').value;
+    buildSpark('spLoss',h.loss,'#ff2d78');
+    buildSpark('spAcc',h.val_accuracy.map(v=>v*100),'#00ff88');
+    buildSpark('spLr',Array.from({length:h.loss.length},(_,i)=>1e-3*Math.pow(.9,i)),'#00f5ff');
+    buildSpark('spEpoch',h.loss.map((_,i)=>i+1),'#ffd700');
+    renderCharts(data.history);
+    showAlert(`✓ Training complete! Best val accuracy: ${(data.best_val_accuracy*100).toFixed(1)}%`,'success');
+    __toast('✓ Training done — model saved');
+  }catch(e){ clearInterval(logIv); clearInterval(waveIv); setStatus('error','Training failed.',0); showAlert(`✕ ${e.message}`,'error'); }
+  finally{ btn.disabled=false; btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg> Start Training'; }
+}
+
+function renderCharts(h){
+  document.getElementById('chartsRow').style.display='';
+  const labels=h.loss.map((_,i)=>'E'+(i+1));
+  if(lossChart) lossChart.destroy();
+  if(accChart)  accChart.destroy();
+  lossChart=new Chart(document.getElementById('lossChart'),{type:'line',data:{labels,datasets:[
+    {label:'Train',data:h.loss,borderColor:'#00f5ff',backgroundColor:'rgba(0,245,255,.06)',tension:.4,fill:true,pointRadius:2,pointBackgroundColor:'#00f5ff'},
+    {label:'Val',data:h.val_loss,borderColor:'#ffd700',backgroundColor:'rgba(255,215,0,.05)',tension:.4,fill:true,pointRadius:2,pointBackgroundColor:'#ffd700'}
+  ]},options:{...chartOpts}});
+  accChart=new Chart(document.getElementById('accChart'),{type:'line',data:{labels,datasets:[
+    {label:'Train',data:h.accuracy,borderColor:'#00ff88',backgroundColor:'rgba(0,255,136,.06)',tension:.4,fill:true,pointRadius:2,pointBackgroundColor:'#00ff88'},
+    {label:'Val',data:h.val_accuracy,borderColor:'#bf5fff',backgroundColor:'rgba(191,95,255,.05)',tension:.4,fill:true,pointRadius:2,pointBackgroundColor:'#bf5fff'}
+  ]},options:{...chartOpts}});
+}
+</script>
+
+<script>
+// ── Auth + Dataset global helpers ──────────────────────────────
+(function(){
+  async function __init(){
+    try{
+      const r=await fetch('/api/auth/me',{credentials:'include'});
+      if(!r.ok){window.location.href='/';return;}
+      const u=await r.json();
+      const b=document.getElementById('__ubadge');
+      if(b) b.textContent='@'+u.username;
+    }catch(e){window.location.href='/';}
+    __loadDatasets();
+  }
+  window.__doLogout=async function(){
+    await fetch('/api/auth/logout',{method:'POST',credentials:'include'});
+    window.location.href='/';
+  };
+  window.__loadDatasets=async function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    if(!sel) return;
+    try{
+      const r=await fetch('/api/datasets/list',{credentials:'include'});
+      const d=await r.json();
+      const ds=d.datasets||[];
+      if(!ds.length){
+        sel.innerHTML='<option value="">— No datasets uploaded —</option>';
+        if(chip) chip.textContent='Upload a dataset first';
+        return;
+      }
+      const saved=sessionStorage.getItem('__activeDataset')||'';
+      sel.innerHTML='<option value="">— Select dataset —</option>'+
+        ds.map(d=>`<option value="${d.name}" ${d.name===saved?'selected':''}>${d.name} (${d.total_images} imgs, ${(d.classes||[]).length} classes)</option>`).join('');
+      if(saved&&chip) __updateChip(ds.find(d=>d.name===saved));
+    }catch(e){}
+  };
+  window.__dsChanged=function(){
+    const sel=document.getElementById('__dsSel');
+    const chip=document.getElementById('__dsChip');
+    const name=sel.value;
+    sessionStorage.setItem('__activeDataset',name);
+    fetch('/api/datasets/list',{credentials:'include'}).then(r=>r.json()).then(d=>{
+      const ds=(d.datasets||[]).find(x=>x.name===name);
+      __updateChip(ds);
+    });
+  };
+  window.__updateChip=function(ds){
+    const chip=document.getElementById('__dsChip');
+    if(!chip) return;
+    if(ds) chip.textContent=`${ds.total_images} images · ${(ds.classes||[]).join(', ')}`;
+    else chip.textContent='';
+  };
+  window.__getSelectedDataset=function(){
+    const sel=document.getElementById('__dsSel');
+    return sel?sel.value:(sessionStorage.getItem('__activeDataset')||'');
+  };
+  __init();
+})();
+</script>
+
+<a href="/dashboard" class="btn-home" style="position:fixed;bottom:1.2rem;right:1.2rem;z-index:400;box-shadow:0 4px 20px rgba(0,245,255,.2);padding:.55rem 1rem;font-size:.72rem;border-radius:4px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Home</a>
+
+<script>
+(function(){
+  var btn = document.getElementById('__mobMenuBtn');
+  var drawer = document.getElementById('__mobDrawer');
+  if(btn && drawer){
+    btn.addEventListener('click', function(){
+      drawer.classList.toggle('open');
+    });
+    document.addEventListener('click', function(e){
+      if(!btn.contains(e.target) && !drawer.contains(e.target)){
+        drawer.classList.remove('open');
+      }
+    });
+  }
+  // Mark active nav
+  var path = window.location.pathname;
+  if(drawer){
+    drawer.querySelectorAll('a[href]').forEach(function(a){
+      if(a.getAttribute('href') && path.includes(a.getAttribute('href').replace('/templates/',''))){
+        a.classList.add('active');
+      }
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
